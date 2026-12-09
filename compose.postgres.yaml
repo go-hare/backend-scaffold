@@ -1,0 +1,25 @@
+services:
+  demo:
+    volumes:
+      - ./services/demo/resources/config.postgres.yaml:/app/config.yaml:ro
+    environment:
+      DATABASE_DSN: host=postgres port=5432 user=demo password=${POSTGRES_PASSWORD:?请设置本地Postgres密码} dbname=demo sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置本地Postgres密码}
+    volumes:
+      - demo-postgres:/var/lib/postgresql/data
+      - ./services/demo/model/sql/demo.sql:/docker-entrypoint-initdb.d/001-demo.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d demo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  demo-postgres:

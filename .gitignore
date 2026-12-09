@@ -1,0 +1,7 @@
+/bin/
+*.log
+.env
+.env.*
+!.env.example
+/resources.local/
+/decisions.tsv

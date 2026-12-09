@@ -1,0 +1,29 @@
+FROM golang:1.26.5 AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/gateway ./gateway \
+    && CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /out/demo ./services/demo/cmd
+
+FROM alpine:3.22 AS runtime
+WORKDIR /app
+USER 65532:65532
+
+FROM runtime AS demo
+COPY --from=build /out/demo /app/demo
+COPY services/demo/resources/config.container.yaml /app/config.yaml
+EXPOSE 8810
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=5 \
+    CMD nc -w 1 127.0.0.1 8810 < /dev/null
+ENTRYPOINT ["/app/demo"]
+CMD ["-c", "/app/config.yaml"]
+
+FROM runtime AS gateway
+COPY --from=build /out/gateway /app/gateway
+COPY gateway/resources/config.container.yaml /app/config.yaml
+EXPOSE 7900
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=5 \
+    CMD wget -q -O /dev/null http://127.0.0.1:7900/api/health
+ENTRYPOINT ["/app/gateway"]
+CMD ["-c", "/app/config.yaml"]

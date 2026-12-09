@@ -1,0 +1,8 @@
+addr: 127.0.0.1:7900
+rpc:
+  addr: 127.0.0.1:8810
+  service_name: demo-rpc
+  timeout_ms: 2000
+  consul:
+    enabled: false
+    addr: 127.0.0.1:8500

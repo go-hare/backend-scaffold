@@ -1,0 +1,7 @@
+addr: 0.0.0.0:8810
+service_name: demo-rpc
+consul:
+  enabled: false
+  addr: consul:8500
+storage:
+  driver: memory
