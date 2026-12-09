@@ -2,6 +2,7 @@ package boot
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -20,6 +21,41 @@ const (
 	gormLogHeadBytes = 8 << 10
 	gormLogTailBytes = 512
 )
+
+type Database interface {
+	GORM() *gorm.DB
+	Ping(context.Context) error
+	Close() error
+}
+
+type postgresDatabase struct {
+	db   *gorm.DB
+	pool *sql.DB
+}
+
+func InitDB(ctx context.Context, cfg DatabaseConf) (Database, error) {
+	db, err := OpenPostgres(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	pool, err := db.DB()
+	if err != nil {
+		return nil, fmt.Errorf("获取 PostgreSQL 连接池失败")
+	}
+	return &postgresDatabase{db: db, pool: pool}, nil
+}
+
+func (d *postgresDatabase) GORM() *gorm.DB {
+	return d.db
+}
+
+func (d *postgresDatabase) Ping(ctx context.Context) error {
+	return d.pool.PingContext(ctx)
+}
+
+func (d *postgresDatabase) Close() error {
+	return d.pool.Close()
+}
 
 type gormLogWriter struct{}
 

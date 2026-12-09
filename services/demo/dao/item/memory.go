@@ -1,7 +1,8 @@
-package dao
+package item
 
 import (
 	"context"
+	"net/http"
 	"sort"
 	"sync"
 
@@ -14,7 +15,7 @@ type MemoryStore struct {
 	items map[string]model.Item
 }
 
-func NewMemory() *MemoryStore { return &MemoryStore{items: make(map[string]model.Item)} }
+func NewMemory() Store { return &MemoryStore{items: make(map[string]model.Item)} }
 
 func (s *MemoryStore) Create(ctx context.Context, item model.Item) error {
 	if err := ctx.Err(); err != nil {
@@ -34,7 +35,7 @@ func (s *MemoryStore) Get(ctx context.Context, id string) (model.Item, error) {
 	defer s.mu.RUnlock()
 	item, ok := s.items[id]
 	if !ok {
-		return model.Item{}, errno.NotFound()
+		return model.Item{}, errno.New(http.StatusNotFound, "NOT_FOUND", "记录不存在")
 	}
 	return item, nil
 }
@@ -60,7 +61,7 @@ func (s *MemoryStore) Update(ctx context.Context, item model.Item) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.items[item.ID]; !ok {
-		return errno.NotFound()
+		return errno.New(http.StatusNotFound, "NOT_FOUND", "记录不存在")
 	}
 	s.items[item.ID] = item
 	return nil
@@ -73,7 +74,7 @@ func (s *MemoryStore) Delete(ctx context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.items[id]; !ok {
-		return errno.NotFound()
+		return errno.New(http.StatusNotFound, "NOT_FOUND", "记录不存在")
 	}
 	delete(s.items, id)
 	return nil

@@ -2,7 +2,8 @@ package main
 
 import (
 	"example.com/backend-scaffold/gateway/config"
-	"example.com/backend-scaffold/gateway/handlers"
+	"example.com/backend-scaffold/gateway/handlers/demo"
+	"example.com/backend-scaffold/gateway/handlers/item"
 	"example.com/backend-scaffold/gateway/router"
 	"example.com/backend-scaffold/gateway/rpc"
 	"example.com/backend-scaffold/pkg/boot"
@@ -39,7 +40,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	router.Register(h, handlers.New(client), c.JWTSecret)
+	router.Register(h, item.New(client), demo.New(client), c.JWTSecret)
 	ctx, stop := boot.SignalContext()
 	defer stop()
 	slog.Info("网关正在启动", "addr", c.Server.Addr)

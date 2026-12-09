@@ -126,15 +126,9 @@ func pingHandler(ctx context.Context, handler interface{}, arg, result interface
 	realResult := result.(*demo.DemoServicePingResult)
 	success, err := handler.(demo.DemoService).Ping(ctx)
 	if err != nil {
-		switch v := err.(type) {
-		case *demo.BusinessError:
-			realResult.Err = v
-		default:
-			return err
-		}
-	} else {
-		realResult.Success = success
+		return err
 	}
+	realResult.Success = success
 	return nil
 }
 func newDemoServicePingArgs() interface{} {
@@ -150,15 +144,9 @@ func createHandler(ctx context.Context, handler interface{}, arg, result interfa
 	realResult := result.(*demo.DemoServiceCreateResult)
 	success, err := handler.(demo.DemoService).Create(ctx, realArg.Name)
 	if err != nil {
-		switch v := err.(type) {
-		case *demo.BusinessError:
-			realResult.Err = v
-		default:
-			return err
-		}
-	} else {
-		realResult.Success = success
+		return err
 	}
+	realResult.Success = success
 	return nil
 }
 func newDemoServiceCreateArgs() interface{} {
@@ -174,15 +162,9 @@ func getHandler(ctx context.Context, handler interface{}, arg, result interface{
 	realResult := result.(*demo.DemoServiceGetResult)
 	success, err := handler.(demo.DemoService).Get(ctx, realArg.Id)
 	if err != nil {
-		switch v := err.(type) {
-		case *demo.BusinessError:
-			realResult.Err = v
-		default:
-			return err
-		}
-	} else {
-		realResult.Success = success
+		return err
 	}
+	realResult.Success = success
 	return nil
 }
 func newDemoServiceGetArgs() interface{} {
@@ -198,15 +180,9 @@ func listHandler(ctx context.Context, handler interface{}, arg, result interface
 	realResult := result.(*demo.DemoServiceListResult)
 	success, err := handler.(demo.DemoService).List(ctx)
 	if err != nil {
-		switch v := err.(type) {
-		case *demo.BusinessError:
-			realResult.Err = v
-		default:
-			return err
-		}
-	} else {
-		realResult.Success = success
+		return err
 	}
+	realResult.Success = success
 	return nil
 }
 func newDemoServiceListArgs() interface{} {
@@ -222,15 +198,9 @@ func updateHandler(ctx context.Context, handler interface{}, arg, result interfa
 	realResult := result.(*demo.DemoServiceUpdateResult)
 	success, err := handler.(demo.DemoService).Update(ctx, realArg.Id, realArg.Name)
 	if err != nil {
-		switch v := err.(type) {
-		case *demo.BusinessError:
-			realResult.Err = v
-		default:
-			return err
-		}
-	} else {
-		realResult.Success = success
+		return err
 	}
+	realResult.Success = success
 	return nil
 }
 func newDemoServiceUpdateArgs() interface{} {
@@ -243,17 +213,12 @@ func newDemoServiceUpdateResult() interface{} {
 
 func deleteHandler(ctx context.Context, handler interface{}, arg, result interface{}) error {
 	realArg := arg.(*demo.DemoServiceDeleteArgs)
-	realResult := result.(*demo.DemoServiceDeleteResult)
+
 	err := handler.(demo.DemoService).Delete(ctx, realArg.Id)
 	if err != nil {
-		switch v := err.(type) {
-		case *demo.BusinessError:
-			realResult.Err = v
-		default:
-			return err
-		}
-	} else {
+		return err
 	}
+
 	return nil
 }
 func newDemoServiceDeleteArgs() interface{} {
@@ -280,10 +245,6 @@ func (p *kClient) Ping(ctx context.Context) (r *demo.PingResponse, err error) {
 	if err = p.c.Call(ctx, "Ping", &_args, &_result); err != nil {
 		return
 	}
-	switch {
-	case _result.Err != nil:
-		return r, _result.Err
-	}
 	return _result.GetSuccess(), nil
 }
 
@@ -293,10 +254,6 @@ func (p *kClient) Create(ctx context.Context, name string) (r *demo.Item, err er
 	var _result demo.DemoServiceCreateResult
 	if err = p.c.Call(ctx, "Create", &_args, &_result); err != nil {
 		return
-	}
-	switch {
-	case _result.Err != nil:
-		return r, _result.Err
 	}
 	return _result.GetSuccess(), nil
 }
@@ -308,10 +265,6 @@ func (p *kClient) Get(ctx context.Context, id string) (r *demo.Item, err error) 
 	if err = p.c.Call(ctx, "Get", &_args, &_result); err != nil {
 		return
 	}
-	switch {
-	case _result.Err != nil:
-		return r, _result.Err
-	}
 	return _result.GetSuccess(), nil
 }
 
@@ -320,10 +273,6 @@ func (p *kClient) List(ctx context.Context) (r []*demo.Item, err error) {
 	var _result demo.DemoServiceListResult
 	if err = p.c.Call(ctx, "List", &_args, &_result); err != nil {
 		return
-	}
-	switch {
-	case _result.Err != nil:
-		return r, _result.Err
 	}
 	return _result.GetSuccess(), nil
 }
@@ -336,10 +285,6 @@ func (p *kClient) Update(ctx context.Context, id string, name string) (r *demo.I
 	if err = p.c.Call(ctx, "Update", &_args, &_result); err != nil {
 		return
 	}
-	switch {
-	case _result.Err != nil:
-		return r, _result.Err
-	}
 	return _result.GetSuccess(), nil
 }
 
@@ -349,10 +294,6 @@ func (p *kClient) Delete(ctx context.Context, id string) (err error) {
 	var _result demo.DemoServiceDeleteResult
 	if err = p.c.Call(ctx, "Delete", &_args, &_result); err != nil {
 		return
-	}
-	switch {
-	case _result.Err != nil:
-		return _result.Err
 	}
 	return nil
 }

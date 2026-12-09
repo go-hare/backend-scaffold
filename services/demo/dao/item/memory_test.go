@@ -1,14 +1,15 @@
-package dao_test
+package item_test
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"sync"
 	"testing"
 
 	"example.com/backend-scaffold/pkg/errno"
-	"example.com/backend-scaffold/services/demo/dao"
+	dao "example.com/backend-scaffold/services/demo/dao/item"
 	"example.com/backend-scaffold/services/demo/model"
 )
 
@@ -53,7 +54,7 @@ func TestMemoryMissingAndCancellation(t *testing.T) {
 	ctx := context.Background()
 	_, err := store.Get(ctx, "missing")
 	var domain *errno.Error
-	if !errors.As(err, &domain) || domain.Code != errno.NotFoundCode {
+	if !errors.As(err, &domain) || domain.Code != http.StatusNotFound || domain.Reason != "NOT_FOUND" {
 		t.Fatalf("未找到错误 = %v", err)
 	}
 	cancelled, cancel := context.WithCancel(ctx)

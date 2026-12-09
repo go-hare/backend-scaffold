@@ -1,6 +1,6 @@
 # 公共启动层参考
 
-`pkg/boot` 集中管理 Hertz、Kitex、Consul、数据库、日志、Tracing 和进程生命周期。进程入口组合配置、领域依赖和生成服务。DAO 接收已打开的 `*gorm.DB`，不创建数据库连接或修改连接池。
+`pkg/boot` 集中管理 Hertz、Kitex、Consul、数据库、日志、Tracing 和进程生命周期。进程入口组合配置、服务级 Stores、Logic 和生成服务。main 调用 `boot.InitDB` 并持有返回的 Database 资源接口。DAO 只装配 Store，模块 DAO 接收已打开的 `*gorm.DB`，只执行 SQL，不创建连接或修改连接池。
 
 ## 文件与职责
 
@@ -13,7 +13,7 @@
 | `kitex_gonet.go` | Windows go-net 连接退出时补齐 `OnInactive`，释放连接配额 |
 | `consul.go` | Consul ACL、healthy HTTP 实例发现、HTTP 注册注销、Kitex registry/resolver、广告地址 |
 | `rpc_health.go` | 内部 RPC liveness/readiness、数据库限时检查和 listener 退出 |
-| `db.go` | GORM/Postgres 建连、池参数、SQL 日志和无参数 Tracing |
+| `db.go` | Database 资源接口、GORM/Postgres 建连、池参数、SQL 日志和无参数 Tracing |
 | `log.go` | 日志配置与 cgroup 软内存上限 |
 | `tracer.go` | Jaeger 显式或环境配置、global tracer 初始化和 flush closer |
 | `lifecycle.go` | 进程信号、Kitex exit signal、Hertz 运行和关闭 |
@@ -34,7 +34,7 @@
 | `server.mode` | `release` | 未配置日志等级或编码时，release 使用 info 与 JSON，其余模式使用 debug 与 console |
 | `server.max-request-body-bytes` | `33554432` | HTTP 请求体上限，即 32 MiB。0 使用默认值，最大为 2147483647 |
 
-HTTP 读写超时为 0，以支持流式响应。keepalive 空闲超时为 2 分钟。客户端断开会取消请求上下文。recovery 返回 HTTP 500 和 `code:50001`，响应不包含 panic 值。网关 `/ready` 返回 `data.scope:process`，只证明当前进程可响应。
+HTTP 读写超时为 0，以支持流式响应。keepalive 空闲超时为 2 分钟。客户端断开会取消请求上下文。recovery 返回 HTTP 500、`code:500` 和 `reason:INTERNAL_SERVER_ERROR`，响应不包含 panic 值。网关 `/ready` 返回 `data.scope:process`，只证明当前进程可响应。
 
 ### RPC 进程
 
@@ -56,7 +56,9 @@ RPC 进程使用 `ProcessConf`，只接受 `process.name` 和 `process.mode`，�
 
 HTTP、RPC 和内部探针监听接受 `:port` 与通配主机。客户端直连的 `:port` 归一化为 `127.0.0.1:port`；直连目标与广告地址拒绝通配主机。服务发现显式为 true 时，即使 `registry.enable` 为 false，也必须提供有效的 Consul 地址。
 
-双方使用 TTHeaderFramed 与 metainfo handler。业务错误继续使用 IDL 声明的 `BusinessError`。QPS 拒绝发生在解码后、业务调用前，客户端用 `errno.IsRPCRateLimited` 识别专属错误。Framed 与 TTHeaderFramed 都能识别它。网关将明确限流映射为 HTTP 503 与 `code:42901`；EOF 等传输错误仍为 `code:50301`。连接仍可复用，恢复额度后请求可成功。限流错误不授权重放结果未知的写操作。
+双方使用 TTHeaderFramed 与 metainfo handler。所有应用层使用 `errno.Error`，Service 直接返回 Logic 错误。Error 实现 Kitex 官方业务状态接口，公共 boot 选项注册通用错误处理，生成客户端的业务错误恢复为 errno。Code、Message、Reason 与 Metadata 跨 RPC 保留，cause 只保留在各自进程。普通内部错误由服务端遮蔽为 500/`INTERNAL_SERVER_ERROR`。
+
+`errno.FromError` 是唯一转换入口。QPS 拒绝发生在解码后、业务调用前，保留兼容 Framed 与 TTHeaderFramed 的专属线信号，统一转换为 503/`RATE_LIMITED`，允许 `errno.IsRPCRateLimited` 沿 cause 识别。Kitex 网络、超时、断路和发现故障转换为 503/`SERVICE_UNAVAILABLE`，普通未知错误保持 500。SDK 在用户 middleware 外产生的超时可以保留原始类型，应用通过同一个入口转换。`gateway/rpc.New` 只构造生成客户端。`pkg/response` 先调用 `errno.FromError`，再按 errno 字段输出 HTTP 状态与 JSON，普通未知错误安全返回 500。连接仍可复用，恢复额度后请求可成功。限流错误不授权重放结果未知的写操作。
 
 10 的倍数额度使用 100ms 补充周期，其余额度使用 1s，避免整数截断减少额度。CPU 超过 80% 仅记录告警，不关闭传输连接。
 
@@ -93,7 +95,7 @@ ACL 优先读取 `CONSUL_HTTP_TOKEN`，其次读取 `CONSUL_TOKEN`。HTTP resolv
 | `database.conn-max-lifetime-seconds` | demo 为 1800 | 总寿命扩展配置，只有正数修改，0 保留当前设置 |
 | `database.sql-log-level` | demo 为 `warn`，公共层为 `info` | `silent`、`error`、`warn`、`info` |
 
-连接池参数不得为负数。设置最大连接数时，空闲数不能超过它。`boot.OpenPostgres` 是唯一建连入口，初始化失败关闭连接池。进程可以通过 `db.DB().Stats()` 观察池状态，不能在 DAO 中重新配置。
+连接池参数不得为负数。设置最大连接数时，空闲数不能超过它。`boot.InitDB(ctx, DatabaseConf)` 返回 `Database` 接口，包含 `GORM() *gorm.DB`、`Ping(context.Context) error` 和 `Close() error`。内部实现复用 `boot.OpenPostgres`，初始化失败关闭连接池。GORM、Ping 和 Close 使用同一个池。main 持有并关闭资源接口，将它传给 `dao.Init` 装配模块 Store。DAO 不接数据库配置、不建连、不关闭或重新配置连接池。
 
 DSN 未声明 `default_query_exec_mode` 时，公共层追加 `exec`，禁用 pgx statement cache。显式执行模式保留。GORM 关闭 `PrepareStmt` 和默认事务。SQL 日志超过 16 KiB 时在 UTF-8 字符边界保留有界首尾，慢 SQL 阈值为 200ms。GORM span 保留 SQL 占位符，不展开参数。表结构由手动 SQL 管理，启动不运行迁移。
 
@@ -128,7 +130,7 @@ DSN 未声明 `default_query_exec_mode` 时，公共层追加 `exec`，禁用 pg
 
 ## 资源所有权与能力范围
 
-main 拥有配置、领域对象、Postgres 连接池、health stop 函数和 Tracing closer。先初始化日志和 Tracing，再打开数据库与创建 RPC client/server。关闭服务后关闭 health listener、数据库与 tracer，最后关闭日志。Kitex 标准生成 client 没有公开 `Close`，连接随所属进程退出回收。
+main 拥有配置、Logic、Stores、可选 Database、health stop 函数和 Tracing closer。先初始化日志和 Tracing，再根据服务配置决定是否用有界 context 调用 `boot.InitDB`。main 将 Database 接口交给 DAO 装配，自己保留探针与关闭职责。关闭服务后依次关闭 health listener、Database 和 tracer，最后关闭日志。内存模式不初始化数据库，boot 不定义服务的存储驱动枚举。Kitex 标准生成 client 没有公开 `Close`，连接随所属进程退出回收。
 
 公共层保留注册、发现、超时、重试开关、限流、CPU 告警、连接回收、健康检查、池配置、日志轮转和追踪能力。专家接口、工具方法、微信方法、JS 节点预算、工作流本地诊断和事务诊断属于具体业务，没有进入模板。原领域 `Item`、`Store`、JWT CRUD 和声明式业务错误保持原契约。
 

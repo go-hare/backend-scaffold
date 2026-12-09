@@ -83,47 +83,6 @@ var fieldIDToName_PingResponse = map[int16]string{
 	2: "request_id",
 }
 
-type BusinessError struct {
-	Code    int32  `thrift:"code,1,required" frugal:"1,required,i32" json:"code"`
-	Message string `thrift:"message,2,required" frugal:"2,required,string" json:"message"`
-}
-
-func NewBusinessError() *BusinessError {
-	return &BusinessError{}
-}
-
-func (p *BusinessError) InitDefault() {
-}
-
-func (p *BusinessError) GetCode() (v int32) {
-	return p.Code
-}
-
-func (p *BusinessError) GetMessage() (v string) {
-	return p.Message
-}
-func (p *BusinessError) SetCode(val int32) {
-	p.Code = val
-}
-func (p *BusinessError) SetMessage(val string) {
-	p.Message = val
-}
-
-func (p *BusinessError) String() string {
-	if p == nil {
-		return "<nil>"
-	}
-	return fmt.Sprintf("BusinessError(%+v)", *p)
-}
-func (p *BusinessError) Error() string {
-	return p.String()
-}
-
-var fieldIDToName_BusinessError = map[int16]string{
-	1: "code",
-	2: "message",
-}
-
 type DemoService interface {
 	Ping(ctx context.Context) (r *PingResponse, err error)
 
@@ -158,8 +117,7 @@ func (p *DemoServicePingArgs) String() string {
 var fieldIDToName_DemoServicePingArgs = map[int16]string{}
 
 type DemoServicePingResult struct {
-	Success *PingResponse  `thrift:"success,0,optional" frugal:"0,optional,PingResponse" json:"success,omitempty"`
-	Err     *BusinessError `thrift:"err,1,optional" frugal:"1,optional,BusinessError" json:"err,omitempty"`
+	Success *PingResponse `thrift:"success,0,optional" frugal:"0,optional,PingResponse" json:"success,omitempty"`
 }
 
 func NewDemoServicePingResult() *DemoServicePingResult {
@@ -177,28 +135,12 @@ func (p *DemoServicePingResult) GetSuccess() (v *PingResponse) {
 	}
 	return p.Success
 }
-
-var DemoServicePingResult_Err_DEFAULT *BusinessError
-
-func (p *DemoServicePingResult) GetErr() (v *BusinessError) {
-	if !p.IsSetErr() {
-		return DemoServicePingResult_Err_DEFAULT
-	}
-	return p.Err
-}
 func (p *DemoServicePingResult) SetSuccess(x interface{}) {
 	p.Success = x.(*PingResponse)
-}
-func (p *DemoServicePingResult) SetErr(val *BusinessError) {
-	p.Err = val
 }
 
 func (p *DemoServicePingResult) IsSetSuccess() bool {
 	return p.Success != nil
-}
-
-func (p *DemoServicePingResult) IsSetErr() bool {
-	return p.Err != nil
 }
 
 func (p *DemoServicePingResult) String() string {
@@ -210,7 +152,6 @@ func (p *DemoServicePingResult) String() string {
 
 var fieldIDToName_DemoServicePingResult = map[int16]string{
 	0: "success",
-	1: "err",
 }
 
 type DemoServiceCreateArgs struct {
@@ -243,8 +184,7 @@ var fieldIDToName_DemoServiceCreateArgs = map[int16]string{
 }
 
 type DemoServiceCreateResult struct {
-	Success *Item          `thrift:"success,0,optional" frugal:"0,optional,Item" json:"success,omitempty"`
-	Err     *BusinessError `thrift:"err,1,optional" frugal:"1,optional,BusinessError" json:"err,omitempty"`
+	Success *Item `thrift:"success,0,optional" frugal:"0,optional,Item" json:"success,omitempty"`
 }
 
 func NewDemoServiceCreateResult() *DemoServiceCreateResult {
@@ -262,28 +202,12 @@ func (p *DemoServiceCreateResult) GetSuccess() (v *Item) {
 	}
 	return p.Success
 }
-
-var DemoServiceCreateResult_Err_DEFAULT *BusinessError
-
-func (p *DemoServiceCreateResult) GetErr() (v *BusinessError) {
-	if !p.IsSetErr() {
-		return DemoServiceCreateResult_Err_DEFAULT
-	}
-	return p.Err
-}
 func (p *DemoServiceCreateResult) SetSuccess(x interface{}) {
 	p.Success = x.(*Item)
-}
-func (p *DemoServiceCreateResult) SetErr(val *BusinessError) {
-	p.Err = val
 }
 
 func (p *DemoServiceCreateResult) IsSetSuccess() bool {
 	return p.Success != nil
-}
-
-func (p *DemoServiceCreateResult) IsSetErr() bool {
-	return p.Err != nil
 }
 
 func (p *DemoServiceCreateResult) String() string {
@@ -295,7 +219,6 @@ func (p *DemoServiceCreateResult) String() string {
 
 var fieldIDToName_DemoServiceCreateResult = map[int16]string{
 	0: "success",
-	1: "err",
 }
 
 type DemoServiceGetArgs struct {
@@ -328,8 +251,7 @@ var fieldIDToName_DemoServiceGetArgs = map[int16]string{
 }
 
 type DemoServiceGetResult struct {
-	Success *Item          `thrift:"success,0,optional" frugal:"0,optional,Item" json:"success,omitempty"`
-	Err     *BusinessError `thrift:"err,1,optional" frugal:"1,optional,BusinessError" json:"err,omitempty"`
+	Success *Item `thrift:"success,0,optional" frugal:"0,optional,Item" json:"success,omitempty"`
 }
 
 func NewDemoServiceGetResult() *DemoServiceGetResult {
@@ -347,28 +269,12 @@ func (p *DemoServiceGetResult) GetSuccess() (v *Item) {
 	}
 	return p.Success
 }
-
-var DemoServiceGetResult_Err_DEFAULT *BusinessError
-
-func (p *DemoServiceGetResult) GetErr() (v *BusinessError) {
-	if !p.IsSetErr() {
-		return DemoServiceGetResult_Err_DEFAULT
-	}
-	return p.Err
-}
 func (p *DemoServiceGetResult) SetSuccess(x interface{}) {
 	p.Success = x.(*Item)
-}
-func (p *DemoServiceGetResult) SetErr(val *BusinessError) {
-	p.Err = val
 }
 
 func (p *DemoServiceGetResult) IsSetSuccess() bool {
 	return p.Success != nil
-}
-
-func (p *DemoServiceGetResult) IsSetErr() bool {
-	return p.Err != nil
 }
 
 func (p *DemoServiceGetResult) String() string {
@@ -380,7 +286,6 @@ func (p *DemoServiceGetResult) String() string {
 
 var fieldIDToName_DemoServiceGetResult = map[int16]string{
 	0: "success",
-	1: "err",
 }
 
 type DemoServiceListArgs struct {
@@ -403,8 +308,7 @@ func (p *DemoServiceListArgs) String() string {
 var fieldIDToName_DemoServiceListArgs = map[int16]string{}
 
 type DemoServiceListResult struct {
-	Success []*Item        `thrift:"success,0,optional" frugal:"0,optional,list<Item>" json:"success,omitempty"`
-	Err     *BusinessError `thrift:"err,1,optional" frugal:"1,optional,BusinessError" json:"err,omitempty"`
+	Success []*Item `thrift:"success,0,optional" frugal:"0,optional,list<Item>" json:"success,omitempty"`
 }
 
 func NewDemoServiceListResult() *DemoServiceListResult {
@@ -422,28 +326,12 @@ func (p *DemoServiceListResult) GetSuccess() (v []*Item) {
 	}
 	return p.Success
 }
-
-var DemoServiceListResult_Err_DEFAULT *BusinessError
-
-func (p *DemoServiceListResult) GetErr() (v *BusinessError) {
-	if !p.IsSetErr() {
-		return DemoServiceListResult_Err_DEFAULT
-	}
-	return p.Err
-}
 func (p *DemoServiceListResult) SetSuccess(x interface{}) {
 	p.Success = x.([]*Item)
-}
-func (p *DemoServiceListResult) SetErr(val *BusinessError) {
-	p.Err = val
 }
 
 func (p *DemoServiceListResult) IsSetSuccess() bool {
 	return p.Success != nil
-}
-
-func (p *DemoServiceListResult) IsSetErr() bool {
-	return p.Err != nil
 }
 
 func (p *DemoServiceListResult) String() string {
@@ -455,7 +343,6 @@ func (p *DemoServiceListResult) String() string {
 
 var fieldIDToName_DemoServiceListResult = map[int16]string{
 	0: "success",
-	1: "err",
 }
 
 type DemoServiceUpdateArgs struct {
@@ -497,8 +384,7 @@ var fieldIDToName_DemoServiceUpdateArgs = map[int16]string{
 }
 
 type DemoServiceUpdateResult struct {
-	Success *Item          `thrift:"success,0,optional" frugal:"0,optional,Item" json:"success,omitempty"`
-	Err     *BusinessError `thrift:"err,1,optional" frugal:"1,optional,BusinessError" json:"err,omitempty"`
+	Success *Item `thrift:"success,0,optional" frugal:"0,optional,Item" json:"success,omitempty"`
 }
 
 func NewDemoServiceUpdateResult() *DemoServiceUpdateResult {
@@ -516,28 +402,12 @@ func (p *DemoServiceUpdateResult) GetSuccess() (v *Item) {
 	}
 	return p.Success
 }
-
-var DemoServiceUpdateResult_Err_DEFAULT *BusinessError
-
-func (p *DemoServiceUpdateResult) GetErr() (v *BusinessError) {
-	if !p.IsSetErr() {
-		return DemoServiceUpdateResult_Err_DEFAULT
-	}
-	return p.Err
-}
 func (p *DemoServiceUpdateResult) SetSuccess(x interface{}) {
 	p.Success = x.(*Item)
-}
-func (p *DemoServiceUpdateResult) SetErr(val *BusinessError) {
-	p.Err = val
 }
 
 func (p *DemoServiceUpdateResult) IsSetSuccess() bool {
 	return p.Success != nil
-}
-
-func (p *DemoServiceUpdateResult) IsSetErr() bool {
-	return p.Err != nil
 }
 
 func (p *DemoServiceUpdateResult) String() string {
@@ -549,7 +419,6 @@ func (p *DemoServiceUpdateResult) String() string {
 
 var fieldIDToName_DemoServiceUpdateResult = map[int16]string{
 	0: "success",
-	1: "err",
 }
 
 type DemoServiceDeleteArgs struct {
@@ -582,7 +451,6 @@ var fieldIDToName_DemoServiceDeleteArgs = map[int16]string{
 }
 
 type DemoServiceDeleteResult struct {
-	Err *BusinessError `thrift:"err,1,optional" frugal:"1,optional,BusinessError" json:"err,omitempty"`
 }
 
 func NewDemoServiceDeleteResult() *DemoServiceDeleteResult {
@@ -592,22 +460,6 @@ func NewDemoServiceDeleteResult() *DemoServiceDeleteResult {
 func (p *DemoServiceDeleteResult) InitDefault() {
 }
 
-var DemoServiceDeleteResult_Err_DEFAULT *BusinessError
-
-func (p *DemoServiceDeleteResult) GetErr() (v *BusinessError) {
-	if !p.IsSetErr() {
-		return DemoServiceDeleteResult_Err_DEFAULT
-	}
-	return p.Err
-}
-func (p *DemoServiceDeleteResult) SetErr(val *BusinessError) {
-	p.Err = val
-}
-
-func (p *DemoServiceDeleteResult) IsSetErr() bool {
-	return p.Err != nil
-}
-
 func (p *DemoServiceDeleteResult) String() string {
 	if p == nil {
 		return "<nil>"
@@ -615,11 +467,4 @@ func (p *DemoServiceDeleteResult) String() string {
 	return fmt.Sprintf("DemoServiceDeleteResult(%+v)", *p)
 }
 
-var fieldIDToName_DemoServiceDeleteResult = map[int16]string{
-	1: "err",
-}
-
-// exceptions of methods in DemoService.
-var (
-	_ error = (*BusinessError)(nil)
-)
+var fieldIDToName_DemoServiceDeleteResult = map[int16]string{}

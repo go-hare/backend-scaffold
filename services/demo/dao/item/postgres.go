@@ -1,8 +1,9 @@
-package dao
+package item
 
 import (
 	"context"
 	"errors"
+	"net/http"
 
 	"example.com/backend-scaffold/pkg/errno"
 	"example.com/backend-scaffold/services/demo/model"
@@ -11,7 +12,7 @@ import (
 
 type PostgresStore struct{ db *gorm.DB }
 
-func NewPostgres(db *gorm.DB) *PostgresStore { return &PostgresStore{db: db} }
+func NewPostgres(db *gorm.DB) Store { return &PostgresStore{db: db} }
 
 func (s *PostgresStore) Create(ctx context.Context, item model.Item) error {
 	return s.db.WithContext(ctx).Create(&item).Error
@@ -21,7 +22,7 @@ func (s *PostgresStore) Get(ctx context.Context, id string) (model.Item, error) 
 	var item model.Item
 	err := s.db.WithContext(ctx).First(&item, "id = ?", id).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return model.Item{}, errno.NotFound()
+		return model.Item{}, errno.New(http.StatusNotFound, "NOT_FOUND", "记录不存在")
 	}
 	return item, err
 }
@@ -38,7 +39,7 @@ func (s *PostgresStore) Update(ctx context.Context, item model.Item) error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return errno.NotFound()
+		return errno.New(http.StatusNotFound, "NOT_FOUND", "记录不存在")
 	}
 	return nil
 }
@@ -49,7 +50,7 @@ func (s *PostgresStore) Delete(ctx context.Context, id string) error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return errno.NotFound()
+		return errno.New(http.StatusNotFound, "NOT_FOUND", "记录不存在")
 	}
 	return nil
 }

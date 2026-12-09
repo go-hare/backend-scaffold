@@ -100,7 +100,7 @@ func TestHertzRealHTTPBudgetRecoveryAndKeepalive(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != 500 || !strings.Contains(string(body), `"code":50001`) || strings.Contains(string(body), "private-panic-value") {
+	if resp.StatusCode != 500 || !strings.Contains(string(body), `"code":500`) || !strings.Contains(string(body), `"reason":"INTERNAL_SERVER_ERROR"`) || strings.Contains(string(body), "private-panic-value") {
 		t.Fatalf("recovery 响应无效: %s", body)
 	}
 	disconnect, err := net.Dial("tcp", listener.Addr().String())

@@ -7,7 +7,7 @@ import (
 	applog "example.com/backend-scaffold/pkg/log"
 	"example.com/backend-scaffold/services/demo/config"
 	"example.com/backend-scaffold/services/demo/dao"
-	"example.com/backend-scaffold/services/demo/logic"
+	"example.com/backend-scaffold/services/demo/logic/item"
 	"example.com/backend-scaffold/services/demo/service"
 	"flag"
 	"log/slog"
@@ -29,25 +29,21 @@ func run() error {
 		return err
 	}
 	defer closer.Close()
-	var store dao.Store
+	var database boot.Database
 	ping := func(context.Context) error { return nil }
-	switch c.Storage.Driver {
-	case "memory":
-		store = dao.NewMemory()
-	case "postgres":
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		db, err := boot.OpenPostgres(ctx, c.Database)
+	if c.Storage.Driver == "postgres" {
+		initCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		database, err = boot.InitDB(initCtx, c.Database)
 		cancel()
 		if err != nil {
 			return err
 		}
-		pool, err := db.DB()
-		if err != nil {
-			return err
-		}
-		defer pool.Close()
-		ping = pool.PingContext
-		store = dao.NewPostgres(db)
+		defer database.Close()
+		ping = database.Ping
+	}
+	stores, err := dao.Init(c.Storage.Driver, database)
+	if err != nil {
+		return err
 	}
 	stopHealth, err := boot.StartRPCHealth(c.Health, ping)
 	if err != nil {
@@ -64,7 +60,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	srv := demoservice.NewServer(service.New(logic.New(store)), opts...)
+	srv := demoservice.NewServer(service.New(item.New(stores.Items)), opts...)
 	slog.Info("RPC 服务正在启动", "addr", c.RPC.Addr, "storage", c.Storage.Driver)
 	return srv.Run()
 }

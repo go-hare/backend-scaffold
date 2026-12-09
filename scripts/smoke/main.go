@@ -102,9 +102,10 @@ func freeAddr() (string, error) {
 }
 
 type envelope struct {
-	Code int             `json:"code"`
-	Msg  string          `json:"msg"`
-	Data json.RawMessage `json:"data"`
+	Code   int             `json:"code"`
+	Msg    string          `json:"msg"`
+	Data   json.RawMessage `json:"data"`
+	Reason string          `json:"reason"`
 }
 
 type item struct {
@@ -144,8 +145,21 @@ func (p probe) request(method, path, body, token string, status, code int) (enve
 	if err := json.Unmarshal(data, &result); err != nil {
 		return envelope{}, nil, fmt.Errorf("%s %s 不是 JSON: %q", method, path, data)
 	}
-	if resp.StatusCode != status || result.Code != code || result.Msg == "" {
-		return result, resp.Header, fmt.Errorf("%s %s 返回 HTTP %d，正文 %s，期望 HTTP %d/code %d", method, path, resp.StatusCode, data, status, code)
+	var reason string
+	switch code {
+	case http.StatusBadRequest:
+		reason = "INVALID_ARGUMENT"
+	case http.StatusUnauthorized:
+		reason = "UNAUTHORIZED"
+	case http.StatusNotFound:
+		reason = "NOT_FOUND"
+	case http.StatusMethodNotAllowed:
+		reason = "METHOD_NOT_ALLOWED"
+	case http.StatusServiceUnavailable:
+		reason = "SERVICE_UNAVAILABLE"
+	}
+	if resp.StatusCode != status || result.Code != code || result.Reason != reason || result.Msg == "" {
+		return result, resp.Header, fmt.Errorf("%s %s 返回 HTTP %d，正文 %s，期望 HTTP %d/code %d/reason %q", method, path, resp.StatusCode, data, status, code, reason)
 	}
 	return result, resp.Header, nil
 }
@@ -201,9 +215,15 @@ func (p probe) check() (string, error) {
 	if _, err := uuid.Parse(ping.RequestID); err != nil {
 		return "", fmt.Errorf("request_id 不是 UUID: %w", err)
 	}
-	fmt.Println("PASS 公开探针、真实 RPC ping、request_id 传播")
+	if _, _, err := p.request("GET", "/missing-route", "", "", http.StatusNotFound, http.StatusNotFound); err != nil {
+		return "", err
+	}
+	if _, _, err := p.request("POST", "/v1/demo/ping", "", "", http.StatusMethodNotAllowed, http.StatusMethodNotAllowed); err != nil {
+		return "", err
+	}
+	fmt.Println("PASS 公开探针、真实 RPC ping、request_id 传播、404/405 Reason")
 	for _, token := range []string{"", p.wrongToken} {
-		if _, _, err := p.request("GET", "/v1/items", "", token, 401, 40101); err != nil {
+		if _, _, err := p.request("GET", "/v1/items", "", token, http.StatusUnauthorized, http.StatusUnauthorized); err != nil {
 			return "", err
 		}
 	}
@@ -251,17 +271,17 @@ func (p probe) check() (string, error) {
 		return "", fmt.Errorf("列表读回错误: %s", body.Data)
 	}
 	for _, invalid := range []string{`{"name":" "}`, `{"name":"` + strings.Repeat("中", 101) + `"}`, `{"name":7}`, `{"name":"valid","unknown":true}`, `{"name":"valid"} {}`} {
-		if _, _, err := p.request("POST", "/v1/items", invalid, p.token, 400, 40001); err != nil {
+		if _, _, err := p.request("POST", "/v1/items", invalid, p.token, http.StatusBadRequest, http.StatusBadRequest); err != nil {
 			return "", err
 		}
 	}
-	if _, _, err := p.request("GET", "/v1/items/invalid", "", p.token, 400, 40001); err != nil {
+	if _, _, err := p.request("GET", "/v1/items/invalid", "", p.token, http.StatusBadRequest, http.StatusBadRequest); err != nil {
 		return "", err
 	}
 	if _, _, err := p.request("DELETE", path, "", p.token, 200, 200); err != nil {
 		return "", err
 	}
-	if _, _, err := p.request("GET", path, "", p.token, 404, 40401); err != nil {
+	if _, _, err := p.request("GET", path, "", p.token, http.StatusNotFound, http.StatusNotFound); err != nil {
 		return "", err
 	}
 	body, _, err = p.request("GET", "/v1/items", "", p.token, 200, 200)
@@ -353,7 +373,7 @@ func run(ctx context.Context) (err error) {
 	if err := demoProc.stop(); err != nil {
 		return err
 	}
-	if _, _, err := p.request("GET", "/v1/demo/ping", "", "", 503, 50301); err != nil {
+	if _, _, err := p.request("GET", "/v1/demo/ping", "", "", http.StatusServiceUnavailable, http.StatusServiceUnavailable); err != nil {
 		return err
 	}
 	if _, _, err := p.request("GET", "/ready", "", "", 200, 200); err != nil {

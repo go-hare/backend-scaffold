@@ -336,164 +336,6 @@ func (p *PingResponse) field2Length() int {
 	return l
 }
 
-func (p *BusinessError) FastRead(buf []byte) (int, error) {
-
-	var err error
-	var offset int
-	var l int
-	var fieldTypeId thrift.TType
-	var fieldId int16
-	var issetCode bool = false
-	var issetMessage bool = false
-	for {
-		fieldTypeId, fieldId, l, err = thrift.Binary.ReadFieldBegin(buf[offset:])
-		offset += l
-		if err != nil {
-			goto ReadFieldBeginError
-		}
-		if fieldTypeId == thrift.STOP {
-			break
-		}
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.I32 {
-				l, err = p.FastReadField1(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-				issetCode = true
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
-		case 2:
-			if fieldTypeId == thrift.STRING {
-				l, err = p.FastReadField2(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-				issetMessage = true
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
-		default:
-			l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-			offset += l
-			if err != nil {
-				goto SkipFieldError
-			}
-		}
-	}
-
-	if !issetCode {
-		fieldId = 1
-		goto RequiredFieldNotSetError
-	}
-
-	if !issetMessage {
-		fieldId = 2
-		goto RequiredFieldNotSetError
-	}
-	return offset, nil
-ReadFieldBeginError:
-	return offset, thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return offset, thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_BusinessError[fieldId]), err)
-SkipFieldError:
-	return offset, thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-RequiredFieldNotSetError:
-	return offset, thrift.NewProtocolException(thrift.INVALID_DATA, fmt.Sprintf("required field %s is not set", fieldIDToName_BusinessError[fieldId]))
-}
-
-func (p *BusinessError) FastReadField1(buf []byte) (int, error) {
-	offset := 0
-
-	var _field int32
-	if v, l, err := thrift.Binary.ReadI32(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-		_field = v
-	}
-	p.Code = _field
-	return offset, nil
-}
-
-func (p *BusinessError) FastReadField2(buf []byte) (int, error) {
-	offset := 0
-
-	var _field string
-	if v, l, err := thrift.Binary.ReadString(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-		_field = v
-	}
-	p.Message = _field
-	return offset, nil
-}
-
-func (p *BusinessError) FastWrite(buf []byte) int {
-	return p.FastWriteNocopy(buf, nil)
-}
-
-func (p *BusinessError) FastWriteNocopy(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	if p != nil {
-		offset += p.fastWriteField1(buf[offset:], w)
-		offset += p.fastWriteField2(buf[offset:], w)
-	}
-	offset += thrift.Binary.WriteFieldStop(buf[offset:])
-	return offset
-}
-
-func (p *BusinessError) BLength() int {
-	l := 0
-	if p != nil {
-		l += p.field1Length()
-		l += p.field2Length()
-	}
-	l += thrift.Binary.FieldStopLength()
-	return l
-}
-
-func (p *BusinessError) fastWriteField1(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.I32, 1)
-	offset += thrift.Binary.WriteI32(buf[offset:], p.Code)
-	return offset
-}
-
-func (p *BusinessError) fastWriteField2(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.STRING, 2)
-	offset += thrift.Binary.WriteStringNocopy(buf[offset:], w, p.Message)
-	return offset
-}
-
-func (p *BusinessError) field1Length() int {
-	l := 0
-	l += thrift.Binary.FieldBeginLength()
-	l += thrift.Binary.I32Length()
-	return l
-}
-
-func (p *BusinessError) field2Length() int {
-	l := 0
-	l += thrift.Binary.FieldBeginLength()
-	l += thrift.Binary.StringLengthNocopy(p.Message)
-	return l
-}
-
 func (p *DemoServicePingArgs) FastRead(buf []byte) (int, error) {
 
 	var err error
@@ -575,20 +417,6 @@ func (p *DemoServicePingResult) FastRead(buf []byte) (int, error) {
 					goto SkipFieldError
 				}
 			}
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				l, err = p.FastReadField1(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
 		default:
 			l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
 			offset += l
@@ -619,18 +447,6 @@ func (p *DemoServicePingResult) FastReadField0(buf []byte) (int, error) {
 	return offset, nil
 }
 
-func (p *DemoServicePingResult) FastReadField1(buf []byte) (int, error) {
-	offset := 0
-	_field := NewBusinessError()
-	if l, err := _field.FastRead(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-	}
-	p.Err = _field
-	return offset, nil
-}
-
 func (p *DemoServicePingResult) FastWrite(buf []byte) int {
 	return p.FastWriteNocopy(buf, nil)
 }
@@ -639,7 +455,6 @@ func (p *DemoServicePingResult) FastWriteNocopy(buf []byte, w thrift.NocopyWrite
 	offset := 0
 	if p != nil {
 		offset += p.fastWriteField0(buf[offset:], w)
-		offset += p.fastWriteField1(buf[offset:], w)
 	}
 	offset += thrift.Binary.WriteFieldStop(buf[offset:])
 	return offset
@@ -649,7 +464,6 @@ func (p *DemoServicePingResult) BLength() int {
 	l := 0
 	if p != nil {
 		l += p.field0Length()
-		l += p.field1Length()
 	}
 	l += thrift.Binary.FieldStopLength()
 	return l
@@ -664,29 +478,11 @@ func (p *DemoServicePingResult) fastWriteField0(buf []byte, w thrift.NocopyWrite
 	return offset
 }
 
-func (p *DemoServicePingResult) fastWriteField1(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	if p.IsSetErr() {
-		offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.STRUCT, 1)
-		offset += p.Err.FastWriteNocopy(buf[offset:], w)
-	}
-	return offset
-}
-
 func (p *DemoServicePingResult) field0Length() int {
 	l := 0
 	if p.IsSetSuccess() {
 		l += thrift.Binary.FieldBeginLength()
 		l += p.Success.BLength()
-	}
-	return l
-}
-
-func (p *DemoServicePingResult) field1Length() int {
-	l := 0
-	if p.IsSetErr() {
-		l += thrift.Binary.FieldBeginLength()
-		l += p.Err.BLength()
 	}
 	return l
 }
@@ -821,20 +617,6 @@ func (p *DemoServiceCreateResult) FastRead(buf []byte) (int, error) {
 					goto SkipFieldError
 				}
 			}
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				l, err = p.FastReadField1(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
 		default:
 			l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
 			offset += l
@@ -865,18 +647,6 @@ func (p *DemoServiceCreateResult) FastReadField0(buf []byte) (int, error) {
 	return offset, nil
 }
 
-func (p *DemoServiceCreateResult) FastReadField1(buf []byte) (int, error) {
-	offset := 0
-	_field := NewBusinessError()
-	if l, err := _field.FastRead(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-	}
-	p.Err = _field
-	return offset, nil
-}
-
 func (p *DemoServiceCreateResult) FastWrite(buf []byte) int {
 	return p.FastWriteNocopy(buf, nil)
 }
@@ -885,7 +655,6 @@ func (p *DemoServiceCreateResult) FastWriteNocopy(buf []byte, w thrift.NocopyWri
 	offset := 0
 	if p != nil {
 		offset += p.fastWriteField0(buf[offset:], w)
-		offset += p.fastWriteField1(buf[offset:], w)
 	}
 	offset += thrift.Binary.WriteFieldStop(buf[offset:])
 	return offset
@@ -895,7 +664,6 @@ func (p *DemoServiceCreateResult) BLength() int {
 	l := 0
 	if p != nil {
 		l += p.field0Length()
-		l += p.field1Length()
 	}
 	l += thrift.Binary.FieldStopLength()
 	return l
@@ -910,29 +678,11 @@ func (p *DemoServiceCreateResult) fastWriteField0(buf []byte, w thrift.NocopyWri
 	return offset
 }
 
-func (p *DemoServiceCreateResult) fastWriteField1(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	if p.IsSetErr() {
-		offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.STRUCT, 1)
-		offset += p.Err.FastWriteNocopy(buf[offset:], w)
-	}
-	return offset
-}
-
 func (p *DemoServiceCreateResult) field0Length() int {
 	l := 0
 	if p.IsSetSuccess() {
 		l += thrift.Binary.FieldBeginLength()
 		l += p.Success.BLength()
-	}
-	return l
-}
-
-func (p *DemoServiceCreateResult) field1Length() int {
-	l := 0
-	if p.IsSetErr() {
-		l += thrift.Binary.FieldBeginLength()
-		l += p.Err.BLength()
 	}
 	return l
 }
@@ -1067,20 +817,6 @@ func (p *DemoServiceGetResult) FastRead(buf []byte) (int, error) {
 					goto SkipFieldError
 				}
 			}
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				l, err = p.FastReadField1(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
 		default:
 			l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
 			offset += l
@@ -1111,18 +847,6 @@ func (p *DemoServiceGetResult) FastReadField0(buf []byte) (int, error) {
 	return offset, nil
 }
 
-func (p *DemoServiceGetResult) FastReadField1(buf []byte) (int, error) {
-	offset := 0
-	_field := NewBusinessError()
-	if l, err := _field.FastRead(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-	}
-	p.Err = _field
-	return offset, nil
-}
-
 func (p *DemoServiceGetResult) FastWrite(buf []byte) int {
 	return p.FastWriteNocopy(buf, nil)
 }
@@ -1131,7 +855,6 @@ func (p *DemoServiceGetResult) FastWriteNocopy(buf []byte, w thrift.NocopyWriter
 	offset := 0
 	if p != nil {
 		offset += p.fastWriteField0(buf[offset:], w)
-		offset += p.fastWriteField1(buf[offset:], w)
 	}
 	offset += thrift.Binary.WriteFieldStop(buf[offset:])
 	return offset
@@ -1141,7 +864,6 @@ func (p *DemoServiceGetResult) BLength() int {
 	l := 0
 	if p != nil {
 		l += p.field0Length()
-		l += p.field1Length()
 	}
 	l += thrift.Binary.FieldStopLength()
 	return l
@@ -1156,29 +878,11 @@ func (p *DemoServiceGetResult) fastWriteField0(buf []byte, w thrift.NocopyWriter
 	return offset
 }
 
-func (p *DemoServiceGetResult) fastWriteField1(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	if p.IsSetErr() {
-		offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.STRUCT, 1)
-		offset += p.Err.FastWriteNocopy(buf[offset:], w)
-	}
-	return offset
-}
-
 func (p *DemoServiceGetResult) field0Length() int {
 	l := 0
 	if p.IsSetSuccess() {
 		l += thrift.Binary.FieldBeginLength()
 		l += p.Success.BLength()
-	}
-	return l
-}
-
-func (p *DemoServiceGetResult) field1Length() int {
-	l := 0
-	if p.IsSetErr() {
-		l += thrift.Binary.FieldBeginLength()
-		l += p.Err.BLength()
 	}
 	return l
 }
@@ -1264,20 +968,6 @@ func (p *DemoServiceListResult) FastRead(buf []byte) (int, error) {
 					goto SkipFieldError
 				}
 			}
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				l, err = p.FastReadField1(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
 		default:
 			l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
 			offset += l
@@ -1321,18 +1011,6 @@ func (p *DemoServiceListResult) FastReadField0(buf []byte) (int, error) {
 	return offset, nil
 }
 
-func (p *DemoServiceListResult) FastReadField1(buf []byte) (int, error) {
-	offset := 0
-	_field := NewBusinessError()
-	if l, err := _field.FastRead(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-	}
-	p.Err = _field
-	return offset, nil
-}
-
 func (p *DemoServiceListResult) FastWrite(buf []byte) int {
 	return p.FastWriteNocopy(buf, nil)
 }
@@ -1341,7 +1019,6 @@ func (p *DemoServiceListResult) FastWriteNocopy(buf []byte, w thrift.NocopyWrite
 	offset := 0
 	if p != nil {
 		offset += p.fastWriteField0(buf[offset:], w)
-		offset += p.fastWriteField1(buf[offset:], w)
 	}
 	offset += thrift.Binary.WriteFieldStop(buf[offset:])
 	return offset
@@ -1351,7 +1028,6 @@ func (p *DemoServiceListResult) BLength() int {
 	l := 0
 	if p != nil {
 		l += p.field0Length()
-		l += p.field1Length()
 	}
 	l += thrift.Binary.FieldStopLength()
 	return l
@@ -1373,15 +1049,6 @@ func (p *DemoServiceListResult) fastWriteField0(buf []byte, w thrift.NocopyWrite
 	return offset
 }
 
-func (p *DemoServiceListResult) fastWriteField1(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	if p.IsSetErr() {
-		offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.STRUCT, 1)
-		offset += p.Err.FastWriteNocopy(buf[offset:], w)
-	}
-	return offset
-}
-
 func (p *DemoServiceListResult) field0Length() int {
 	l := 0
 	if p.IsSetSuccess() {
@@ -1391,15 +1058,6 @@ func (p *DemoServiceListResult) field0Length() int {
 			_ = v
 			l += v.BLength()
 		}
-	}
-	return l
-}
-
-func (p *DemoServiceListResult) field1Length() int {
-	l := 0
-	if p.IsSetErr() {
-		l += thrift.Binary.FieldBeginLength()
-		l += p.Err.BLength()
 	}
 	return l
 }
@@ -1578,20 +1236,6 @@ func (p *DemoServiceUpdateResult) FastRead(buf []byte) (int, error) {
 					goto SkipFieldError
 				}
 			}
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				l, err = p.FastReadField1(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
 		default:
 			l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
 			offset += l
@@ -1622,18 +1266,6 @@ func (p *DemoServiceUpdateResult) FastReadField0(buf []byte) (int, error) {
 	return offset, nil
 }
 
-func (p *DemoServiceUpdateResult) FastReadField1(buf []byte) (int, error) {
-	offset := 0
-	_field := NewBusinessError()
-	if l, err := _field.FastRead(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-	}
-	p.Err = _field
-	return offset, nil
-}
-
 func (p *DemoServiceUpdateResult) FastWrite(buf []byte) int {
 	return p.FastWriteNocopy(buf, nil)
 }
@@ -1642,7 +1274,6 @@ func (p *DemoServiceUpdateResult) FastWriteNocopy(buf []byte, w thrift.NocopyWri
 	offset := 0
 	if p != nil {
 		offset += p.fastWriteField0(buf[offset:], w)
-		offset += p.fastWriteField1(buf[offset:], w)
 	}
 	offset += thrift.Binary.WriteFieldStop(buf[offset:])
 	return offset
@@ -1652,7 +1283,6 @@ func (p *DemoServiceUpdateResult) BLength() int {
 	l := 0
 	if p != nil {
 		l += p.field0Length()
-		l += p.field1Length()
 	}
 	l += thrift.Binary.FieldStopLength()
 	return l
@@ -1667,29 +1297,11 @@ func (p *DemoServiceUpdateResult) fastWriteField0(buf []byte, w thrift.NocopyWri
 	return offset
 }
 
-func (p *DemoServiceUpdateResult) fastWriteField1(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	if p.IsSetErr() {
-		offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.STRUCT, 1)
-		offset += p.Err.FastWriteNocopy(buf[offset:], w)
-	}
-	return offset
-}
-
 func (p *DemoServiceUpdateResult) field0Length() int {
 	l := 0
 	if p.IsSetSuccess() {
 		l += thrift.Binary.FieldBeginLength()
 		l += p.Success.BLength()
-	}
-	return l
-}
-
-func (p *DemoServiceUpdateResult) field1Length() int {
-	l := 0
-	if p.IsSetErr() {
-		l += thrift.Binary.FieldBeginLength()
-		l += p.Err.BLength()
 	}
 	return l
 }
@@ -1809,49 +1421,18 @@ func (p *DemoServiceDeleteResult) FastRead(buf []byte) (int, error) {
 		if fieldTypeId == thrift.STOP {
 			break
 		}
-		switch fieldId {
-		case 1:
-			if fieldTypeId == thrift.STRUCT {
-				l, err = p.FastReadField1(buf[offset:])
-				offset += l
-				if err != nil {
-					goto ReadFieldError
-				}
-			} else {
-				l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-				offset += l
-				if err != nil {
-					goto SkipFieldError
-				}
-			}
-		default:
-			l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
-			offset += l
-			if err != nil {
-				goto SkipFieldError
-			}
+		l, err = thrift.Binary.Skip(buf[offset:], fieldTypeId)
+		offset += l
+		if err != nil {
+			goto SkipFieldError
 		}
 	}
 
 	return offset, nil
 ReadFieldBeginError:
 	return offset, thrift.PrependError(fmt.Sprintf("%T read field %d begin error: ", p, fieldId), err)
-ReadFieldError:
-	return offset, thrift.PrependError(fmt.Sprintf("%T read field %d '%s' error: ", p, fieldId, fieldIDToName_DemoServiceDeleteResult[fieldId]), err)
 SkipFieldError:
 	return offset, thrift.PrependError(fmt.Sprintf("%T field %d skip type %d error: ", p, fieldId, fieldTypeId), err)
-}
-
-func (p *DemoServiceDeleteResult) FastReadField1(buf []byte) (int, error) {
-	offset := 0
-	_field := NewBusinessError()
-	if l, err := _field.FastRead(buf[offset:]); err != nil {
-		return offset, err
-	} else {
-		offset += l
-	}
-	p.Err = _field
-	return offset, nil
 }
 
 func (p *DemoServiceDeleteResult) FastWrite(buf []byte) int {
@@ -1861,7 +1442,6 @@ func (p *DemoServiceDeleteResult) FastWrite(buf []byte) int {
 func (p *DemoServiceDeleteResult) FastWriteNocopy(buf []byte, w thrift.NocopyWriter) int {
 	offset := 0
 	if p != nil {
-		offset += p.fastWriteField1(buf[offset:], w)
 	}
 	offset += thrift.Binary.WriteFieldStop(buf[offset:])
 	return offset
@@ -1870,27 +1450,8 @@ func (p *DemoServiceDeleteResult) FastWriteNocopy(buf []byte, w thrift.NocopyWri
 func (p *DemoServiceDeleteResult) BLength() int {
 	l := 0
 	if p != nil {
-		l += p.field1Length()
 	}
 	l += thrift.Binary.FieldStopLength()
-	return l
-}
-
-func (p *DemoServiceDeleteResult) fastWriteField1(buf []byte, w thrift.NocopyWriter) int {
-	offset := 0
-	if p.IsSetErr() {
-		offset += thrift.Binary.WriteFieldBegin(buf[offset:], thrift.STRUCT, 1)
-		offset += p.Err.FastWriteNocopy(buf[offset:], w)
-	}
-	return offset
-}
-
-func (p *DemoServiceDeleteResult) field1Length() int {
-	l := 0
-	if p.IsSetErr() {
-		l += thrift.Binary.FieldBeginLength()
-		l += p.Err.BLength()
-	}
 	return l
 }
 

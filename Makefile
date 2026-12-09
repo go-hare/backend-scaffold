@@ -11,9 +11,9 @@ test:
 	$(GO) test ./...
 
 build:
-	$(GO) build $(BUILD_FLAGS) -o bin/gateway$(GOEXE) ./gateway
-	$(GO) build $(BUILD_FLAGS) -o bin/demo$(GOEXE) ./services/demo/cmd
-	$(GO) build $(BUILD_FLAGS) -o bin/devtoken$(GOEXE) ./cmd/devtoken
+	$(GO) build $(BUILD_FLAGS) -o gateway/bin/gateway$(GOEXE) ./gateway
+	$(GO) build $(BUILD_FLAGS) -o services/demo/bin/demo$(GOEXE) ./services/demo/cmd
+	$(GO) build $(BUILD_FLAGS) -o cmd/devtoken/bin/devtoken$(GOEXE) ./cmd/devtoken
 
 smoke:
 	$(GO) run ./scripts/smoke

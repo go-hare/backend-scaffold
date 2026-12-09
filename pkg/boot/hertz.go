@@ -2,15 +2,19 @@ package boot
 
 import (
 	"context"
+	"example.com/backend-scaffold/pkg/errno"
 	"example.com/backend-scaffold/pkg/middleware"
+	"example.com/backend-scaffold/pkg/response"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/middlewares/server/recovery"
 	"github.com/cloudwego/hertz/pkg/app/server"
+	"github.com/cloudwego/hertz/pkg/app/server/binding"
 	"github.com/cloudwego/hertz/pkg/app/server/registry"
 	hertzconfig "github.com/cloudwego/hertz/pkg/common/config"
 	"github.com/cloudwego/hertz/pkg/common/hlog"
 	"log/slog"
 	"net"
+	"net/http"
 	"strings"
 	"time"
 )
@@ -35,7 +39,10 @@ func NewHertz(opt HertzOptions) (*server.Hertz, error) {
 	if maxBody == 0 {
 		maxBody = 32 << 20
 	}
+	bindConfig := binding.NewBindConfig()
+	bindConfig.EnableDecoderDisallowUnknownFields = true
 	opts := []hertzconfig.Option{
+		server.WithBindConfig(bindConfig),
 		server.WithHostPorts(opt.Addr), server.WithHandleMethodNotAllowed(true),
 		server.WithSenseClientDisconnection(true), server.WithReadTimeout(0), server.WithWriteTimeout(0),
 		server.WithIdleTimeout(2 * time.Minute), server.WithMaxRequestBodySize(maxBody), server.WithExitWaitTime(5 * time.Second),
@@ -64,7 +71,7 @@ func NewHertz(opt HertzOptions) (*server.Hertz, error) {
 	}
 	h.Use(recovery.Recovery(recovery.WithRecoveryHandler(func(ctx context.Context, c *app.RequestContext, value any, stack []byte) {
 		hlog.CtxErrorf(ctx, "请求发生 panic type=%T stack=%s", value, stack)
-		c.AbortWithStatusJSON(500, map[string]any{"code": 50001, "msg": "服务内部错误"})
+		response.Abort(c, errno.New(http.StatusInternalServerError, "INTERNAL_SERVER_ERROR", "服务内部错误"))
 	})))
 	MountHealth(h)
 	return h, nil
@@ -72,10 +79,10 @@ func NewHertz(opt HertzOptions) (*server.Hertz, error) {
 
 func MountHealth(h *server.Hertz) {
 	h.GET("/api/health", func(_ context.Context, c *app.RequestContext) {
-		c.JSON(200, map[string]any{"code": 200, "msg": "OK", "data": map[string]string{"status": "ok"}})
+		response.Success(c, map[string]string{"status": "ok"})
 	})
 	h.GET("/ready", func(_ context.Context, c *app.RequestContext) {
-		c.JSON(200, map[string]any{"code": 200, "msg": "OK", "data": map[string]string{"status": "ready", "scope": "process"}})
+		response.Success(c, map[string]string{"status": "ready", "scope": "process"})
 	})
 }
 

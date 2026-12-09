@@ -19,7 +19,7 @@
 	make build
 	```
 
-	`bin/` 中生成 `gateway`、`demo` 和 `devtoken`。Windows 文件名带 `.exe`。构建使用 `-buildvcs=false`，不要求目录已经初始化 Git。
+	构建产物为 `gateway/bin/gateway`、`services/demo/bin/demo` 和 `cmd/devtoken/bin/devtoken`。Windows 文件名带 `.exe`。构建使用 `-buildvcs=false`，不要求目录已经初始化 Git。
 
 2. 在第一个终端启动 RPC 服务。
 

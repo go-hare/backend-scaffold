@@ -3,11 +3,13 @@ package middleware
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 
 	"example.com/backend-scaffold/pkg/errno"
 	applog "example.com/backend-scaffold/pkg/log"
+	"example.com/backend-scaffold/pkg/response"
 	"github.com/bytedance/gopkg/cloud/metainfo"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/golang-jwt/jwt/v5"
@@ -51,5 +53,5 @@ func JWT(secret []byte) app.HandlerFunc {
 
 func unauthorized(c *app.RequestContext) {
 	c.Header("WWW-Authenticate", "Bearer")
-	c.AbortWithStatusJSON(401, map[string]any{"code": errno.UnauthorizedCode, "msg": "需要有效的 Bearer token"})
+	response.Abort(c, errno.New(http.StatusUnauthorized, "UNAUTHORIZED", "需要有效的 Bearer token"))
 }

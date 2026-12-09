@@ -97,6 +97,7 @@ func kitexServerOptions(serviceName string, addr net.Addr, r kitexregistry.Regis
 	opts := []server.Option{
 		server.WithServerBasicInfo(&rpcinfo.EndpointBasicInfo{ServiceName: serviceName}),
 		server.WithMiddleware(middleware.CommonMiddleware),
+		server.WithMiddleware(middleware.ServerErrorMiddleware),
 		server.WithMetaHandler(transmeta.MetainfoServerHandler),
 		server.WithExitWaitTime(5 * time.Second),
 		server.WithServiceAddr(addr),
@@ -176,6 +177,7 @@ func KitexClientOptions(resolver discovery.Resolver) []client.Option {
 func kitexClientOptions(resolver discovery.Resolver, disableFailureRetry bool) []client.Option {
 	opts := []client.Option{
 		client.WithMiddleware(middleware.ClientMiddleware),
+		client.WithMiddleware(middleware.ClientErrorMiddleware),
 		client.WithTransportProtocol(transport.TTHeaderFramed),
 		client.WithMetaHandler(transmeta.MetainfoClientHandler),
 		client.WithRPCTimeout(5 * time.Minute),

@@ -1,5 +1,6 @@
 .git
 bin
+**/bin
 .env
 .env.*
 *.log

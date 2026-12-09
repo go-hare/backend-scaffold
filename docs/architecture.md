@@ -8,42 +8,55 @@
 HTTP 请求
   gateway/router
   pkg/middleware 的 request_id 与 JWT
-  gateway/handlers
+  gateway/handlers/item 或 gateway/handlers/demo
   gateway/rpc 的 Kitex client
   kitex_gen/demo/demoservice
   services/demo/service
-  services/demo/logic
-  services/demo/dao
+  services/demo/logic/item 与 dto
+  services/demo/dao/item
   内存 map 或 Postgres
 ```
 
-`gateway/main.go` 通过 `pkg/boot` 初始化日志、Tracing、Kitex client options 和 Hertz，再显式注入 Handler。`services/demo/cmd/main.go` 调用公共层打开数据库、启动内部探针与构造 Kitex options，然后组装 Store、Logic 和生成 Service。main 拥有这些资源，DAO 只接收 `*gorm.DB`。业务代码没有包级可变 client、配置或 Store。所有配置和默认值见 [公共启动层参考](bootstrap.md)。
+`gateway/main.go` 通过 `pkg/boot` 初始化日志、Tracing、Kitex client options 和 Hertz，再构造 item 与 demo Handler 并交给 router。`pkg/response` 统一提供 HTTP Envelope、成功响应、错误映射与写回，供 Handler、router、JWT 和 Hertz 启动层复用。`services/demo/cmd/main.go` 在 Postgres 模式调用 `boot.InitDB`，将数据库资源接口传给 `dao.Init` 组装 Store，将 `Database.Ping` 交给内部探针，再注入 item Logic 并注册生成服务。main 持有并关闭 Database，不操作 GORM 或 SQL 连接池。内存模式不初始化数据库，探针不产生数据库依赖。业务代码没有包级可变 client、配置或 Store。所有配置和默认值见 [公共启动层参考](bootstrap.md)。
 
 ## 数据与状态所有权
 
-领域数据只有 `model.Item{ID string, Name string}`。`services/demo/logic/items.go` 创建 UUID、规范化 UUID，并统一处理名称 trim、非空和长度边界。DAO 不重复业务校验。
+`gateway/handlers/item/request.go` 定义 HTTP 的 `CreateRequest`、`UpdateRequest`、`GetRequest` 和 `DeleteRequest`，四个 Handler 都调用 `pkg/request.BindAndValidate`。公共入口按 `Content-Type` 选择绑定方式，不按 HTTP 方法分支。正文非空且类型为 `application/json` 或 `application/*+json` 时，用 `json.Valid` 检查完整 JSON，再调用 Hertz `BindJSON` 和 `BindPath`。其他请求交给 Hertz `Bind` 处理原生 query、path、urlencoded 和 multipart 标签；无正文请求即使携带 JSON 类型头也可绑定 query 和路径参数，必填参数由标签校验控制。所有模式最后执行 `Validate`。媒体类型支持大小写和合法参数，格式损坏时返回参数错误。`boot.NewHertz` 配置 JSON 拒绝未知字段。绑定和标签校验失败统一返回 400/`INVALID_ARGUMENT`，公开文案为「请求参数无效」，由 Handler 通过 `response.Reply` 写回。路径 ID 使用 `path:"id" json:"-"`，以路由参数为准。query 不能补充或覆盖 Create/Update 的 JSON 名称。HTTP Request 不复用业务 DTO，名称和 UUID 的业务校验仍在 Logic。
 
-`dao.Store` 只声明 Item 的 Create、Get、List、Update 和 Delete。`MemoryStore` 独占带锁 map，读取列表时复制值，再按 ID 排序。调用者修改返回值不会改变存储。`PostgresStore` 使用相同接口，通过 GORM 操作 `items` 表。建表由手动 SQL 负责。两个 Store 都把缺失记录映射为领域未找到错误。
+`services/demo/logic/item/dto` 定义独立的 Create、Get、Update、Delete 请求和 `ItemResponse{ID string, Name string}`。List 直接返回响应列表。Service 把 Thrift 参数转成 DTO，再把 DTO 响应转回 Thrift。Service 不依赖持久化 Model。
 
-领域规则只有 `service -> logic -> dao` 这一条入口。没有通用仓储或动态业务 registry。新增业务保持显式构造和依赖传递。
+`services/demo/logic/item/service.go` 定义 DTO 签名的 `Logic` 接口，`New` 返回接口，内部 `logic` 实现持有 `item.Store`。Service 依赖这个业务接口并实现 Kitex 生成的 `DemoService` 接口。Logic 创建 UUID、规范化 UUID，并统一处理名称 trim、非空和长度边界。Logic 将 DTO 转为 `model.Item{ID string, Name string}` 后调用 DAO，再将读回的 Model 转为 DTO。DAO 不重复业务校验。
+
+`services/demo/dao/item.Store` 只使用 Model 声明 Create、Get、List、Update 和 Delete。`MemoryStore` 独占带锁 map，读取列表时复制值，再按 ID 排序。调用者修改返回值不会改变存储。`PostgresStore` 使用相同接口，通过 GORM 操作 `items` 表。建表由手动 SQL 负责。两个 Store 都把缺失记录映射为领域未找到错误。
+
+`services/demo/dao/init.go` 接收 driver 和已初始化的 `boot.Database` 接口，只组装 `Stores{Items item.Store}`。未知 driver 或 Postgres 缺少 Database 时返回错误。`boot.InitDB` 复用 `boot.OpenPostgres`，返回具有 GORM、Ping 和 Close 方法的 `Database` 接口，内部实现持有同一个 GORM 与 SQL 连接池。DAO 不建连、不关闭数据库，模块 Store 不配置连接池。DTO、Model 和 Stores 保持结构体。
+
+领域规则只有 `service -> logic/item -> dao/item` 这一条入口。没有通用仓储或动态业务 registry。新增业务保持显式构造和依赖传递。构建产物跟随进程，分别位于 `gateway/bin/`、`services/demo/bin/` 和 `cmd/devtoken/bin/`。
 
 ## 协议与错误
 
 `idl/demo.thrift` 是 RPC 协议来源。`make gen` 用 Kitex v0.16.3 和 thriftgo v0.4.5 重建 `kitex_gen/`。生成的 Go 字段使用 `Id` 和 `RequestId`，领域层保持 `ID`。
 
-Service 把 `pkg/errno.Error` 转为 IDL 声明的 `BusinessError`。非领域错误只传出内部错误码，不透传数据库或底层错误文本。网关使用 `errors.As` 判断业务异常类型，不解析 `err.Error()`。
+`pkg/errno.Error` 使用 `Status{Code, Message, Reason, Metadata}`，Code 是 HTTP 状态，Reason 是稳定的业务标识。Error 在进程内保留 cause、Is/As 和 gRPC Status 转换。HTTP/gRPC 状态转换使用本仓库的 `pkg/status`，gRPC 错误类型使用官方 `codes` 和 `status` 包。
 
-| 场景 | HTTP 状态 | JSON code |
-| --- | --- | --- |
-| 成功 | 200 | 200 |
-| 参数无效 | 400 | 40001 |
-| 未认证 | 401 | 40101 |
-| 记录或路由不存在 | 404 | 40401 |
-| 业务执行出现内部错误 | 500 | 50001 |
-| RPC 不可用或超时 | 503 | 50301 |
-| RPC 明确拒绝超额请求 | 503 | 42901 |
+Service 直接返回 Logic 的 `errno.Error`。Error 实现 Kitex 官方 `BizStatusErrorIface`，Code 与 Message 使用官方业务状态字段，Reason 与 JSON 编码的 Metadata 分开写入 BizExtra。Metadata 中的 `reason` 键完整保留，cause 不跨网络。公共服务端 middleware 把普通内部错误遮蔽为 500、`INTERNAL_SERVER_ERROR` 和安全文案，cause 只保留在服务端进程，不把原始错误文本写入新增日志。
 
-成功 envelope 为 `{"code":200,"msg":"OK","data":...}`。错误也返回 `code` 和 `msg`。领域错误按 IDL 声明的业务异常映射到 HTTP 状态。公共客户端保留可配置失败重试能力。网关 CRUD 默认设置 `rpc.disable-failure-retry: true`，避免写操作被重放。QPS 拒绝使用专属 Thrift application exception，与领域 `BusinessError` 分开。
+`gateway/rpc.New` 直接构造生成客户端。所有通过 `boot.KitexClientOptions` 或 `KitexClientOptionsFrom` 创建的客户端都接入公共错误处理。客户端读取 Invocation 业务状态，再通过 `errno.FromError` 恢复完整业务字段，并复制 Metadata。明确限流转为 503、`RATE_LIMITED`。Kitex 网络、超时、断路和发现故障转为 503、`SERVICE_UNAVAILABLE`，保留本地 cause。普通未知错误保持 500。SDK 在用户 middleware 外产生的超时故障仍可保留原始类型，应用通过同一个 `errno.FromError` 入口转换。已有 `errno.Error` 保留，成功返回实际 nil。各服务不再声明业务 IDL 异常或编写逐方法错误包装。
+
+`pkg/response.ErrorResponse` 先调用 `errno.FromError`，之后只读取 `errno.Error`，协议分类由统一入口负责。普通未知错误安全返回 500、`INTERNAL_SERVER_ERROR` 和服务内部错误文案。响应不公开 Metadata 或 cause，内部 500 和非法 Code 使用安全文案。404 保留业务提供的非空 Message 与 Reason；仅在 Message 为空时使用「资源不存在」，Reason 为空时使用 `NOT_FOUND`。
+
+| 场景 | HTTP 状态 | JSON code | JSON reason |
+| --- | --- | --- | --- |
+| 成功 | 200 | 200 | 省略 |
+| 参数无效 | 400 | 400 | INVALID_ARGUMENT |
+| 未认证 | 401 | 401 | UNAUTHORIZED |
+| 记录或路由不存在 | 404 | 404 | NOT_FOUND |
+| 请求方法不支持 | 405 | 405 | METHOD_NOT_ALLOWED |
+| 业务执行出现内部错误 | 500 | 500 | INTERNAL_SERVER_ERROR |
+| RPC 不可用或超时 | 503 | 503 | SERVICE_UNAVAILABLE |
+| RPC 明确拒绝超额请求 | 503 | 503 | RATE_LIMITED |
+
+成功 envelope 为 `{"code":200,"msg":"OK","data":...}`。错误返回 `code`、`msg` 和 `reason`。所有应用层使用 `errno.Error`，HTTP 层按 Code 输出状态。公共客户端保留可配置失败重试能力。网关 CRUD 默认设置 `rpc.disable-failure-retry: true`，避免写操作被重放。QPS 拒绝保留兼容纯 Framed 的专属 Thrift application exception 线信号，公共客户端将其恢复为统一 errno。
 
 ## 安全与日志
 
@@ -63,7 +76,7 @@ Postgres 仅在 `storage.driver: postgres` 时打开。DSN 从 `DATABASE_DSN` �
 
 ## 进程与资源退出
 
-公共生命周期函数监听 `os.Interrupt` 和 `SIGTERM`。网关停止接收 HTTP 并等待 Hertz 退出。demo 的公共 exit signal 通知 Kitex 退出，Kitex 管理注册器注销。Postgres 连接池、内部 health listener 和 Tracing closer 由 main 关闭，最后关闭日志文件。默认的内存 Store 无需关闭。Windows go-net 的连接退出补齐 `OnInactive`，释放探针与被拒连接占用的连接配额。
+公共生命周期函数监听 `os.Interrupt` 和 `SIGTERM`。网关停止接收 HTTP 并等待 Hertz 退出。demo 的公共 exit signal 通知 Kitex 退出，Kitex 管理注册器注销。main 在 RPC 退出后依次关闭内部 health listener、Database 和 Tracing closer，最后关闭日志文件。Database 的内部实现关闭它持有的 SQL 连接池。默认内存模式没有数据库资源。Windows go-net 的连接退出补齐 `OnInactive`，释放探针与被拒连接占用的连接配额。
 
 Kitex v0.16.3 标准生成的 `demoservice.Client` 接口没有公开 `Close`。模板不添加生成器扩展，不使用断言、反射或 `unsafe` 穿透封装。网关进程退出时由操作系统回收其 RPC 连接。Consul resolver 同样没有在这里额外暴露可关闭资源。main 只关闭依赖公开支持的资源。
 

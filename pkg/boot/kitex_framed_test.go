@@ -2,7 +2,6 @@ package boot
 
 import (
 	"context"
-	"example.com/backend-scaffold/gateway/handlers"
 	"example.com/backend-scaffold/kitex_gen/demo/demoservice"
 	"example.com/backend-scaffold/pkg/errno"
 	"github.com/cloudwego/kitex/client"
@@ -76,9 +75,6 @@ func TestFramedRateLimitKeepsConnectionAndRecovers(t *testing.T) {
 	_, err = cli.Create(ctx, "rejected")
 	if !errno.IsRPCRateLimited(err) || errno.IsRPCRateLimited(context.DeadlineExceeded) {
 		t.Fatalf("Framed 限流不可识别: %T %v", err, err)
-	}
-	if status, body := handlers.ErrorResponse(err); status != 503 || body.Code != errno.RateLimitedCode {
-		t.Fatalf("真实Framed解码错误映射=%d %+v", status, body)
 	}
 	if handler.calls.Load() != 0 {
 		t.Fatal("拒绝请求进入了业务")

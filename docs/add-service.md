@@ -5,7 +5,7 @@
 ## 定义领域与协议
 
 1. 写出新领域的类型、主要读写操作和状态所有者。只保留业务实际需要的字段。
-2. 在 `idl/` 新建 Thrift 文件。使用独立 Go namespace 和服务名，声明明确的业务异常。不要用错误文本承载错误类型。
+2. 在 `idl/` 新建 Thrift 文件，使用独立 Go namespace 和服务名。业务错误统一使用 `pkg/errno.Error`，通过 Kitex 官方业务状态传递，不声明第二套 IDL 业务异常。
 3. 安装 [README](../README.md) 指定版本的生成器，再执行标准生成命令。以下命令假设文件名为 `catalog.thrift`。
 
 	```bash
@@ -16,25 +16,25 @@
 
 ## 实现唯一的业务入口
 
-1. 创建 `services/catalog/model`，定义领域类型。
-2. 创建 `services/catalog/dao`，定义这个领域的最小 Store 接口。按访问方式选择 map、索引或数据库结构，不复制通用 CRUD 框架。
-3. 创建 `services/catalog/logic`。构造函数接收 Store。业务校验只在这里执行；DAO 只负责存取。
-4. 创建 `services/catalog/service`，实现生成接口。把领域错误转为新 IDL 声明的业务异常，隐藏内部错误详情。
+1. 创建 `services/catalog/model`，定义持久化类型。
+2. 按业务模块创建 `services/catalog/dao/product`，定义只使用 Model 的最小 Store 接口。按访问方式选择 map、索引或数据库结构，不复制通用 CRUD 框架。
+3. 创建 `services/catalog/logic/product/dto`，定义独立的请求和响应类型。创建 `logic/product` 业务接口与内部实现。构造函数接收模块 Store 接口并返回业务接口。业务方法接收和返回 DTO，在内部转换 Model。业务校验只在这里执行；DAO 只负责存取。
+4. 创建 `services/catalog/service/product.go`，依赖业务接口，实现生成接口与 DTO 的转换，直接返回 Logic 的错误。公共服务端 middleware 负责遮蔽普通内部错误。Service 不导入 Model。
 5. 为校验边界、读回、失败后的状态和列表顺序添加测试。并发 Store 的测试通过公共方法观察结果。
 
 ## 组装与配置
 
 1. 创建 `services/catalog/config` 和 `services/catalog/resources/config.example.yaml`。组合 `boot.ProcessConf`、`RPCConf`、`RegistryConf`、`DatabaseConf`、`LogConf` 和可选 `JaegerConf`。`process` 只配置进程名称和模式，`rpc.addr` 是唯一业务监听地址。网关的 HTTP 监听继续使用 `ServerConf`。复用严格加载与校验，库中只返回 error。
-2. 创建 `services/catalog/cmd/main.go`。先调用公共日志与 Tracing 初始化，再用 `boot.OpenPostgres` 打开数据库。把 `*gorm.DB` 传入领域 Store，DAO 不创建连接或配置池。main 拥有资源关闭顺序。
-3. 用 `boot.StartRPCHealth`、`boot.KitexServerOptionsFrom` 和 `boot.ContextExitSignal` 组合生成服务。复用信号与生命周期函数，保持入口只负责领域组装和业务注册。
+2. 创建服务级 `dao/init.go`，接收已创建的 `boot.Database` 资源接口并组装各模块 Store。DAO 不接数据库配置、不建连、不关闭数据库，模块 PostgresStore 只执行 SQL。
+3. 创建 `services/catalog/cmd/main.go`。先初始化公共日志与 Tracing，需要 Postgres 时用有界 context 调用 `boot.InitDB` 并持有返回的 Database 接口。把资源传给 `dao.Init`，将模块 Store 注入 Logic，再注册 Service。用 `boot.StartRPCHealth` 接收 `Database.Ping`，内存模式不添加数据库依赖。用 `boot.KitexServerOptionsFrom` 和 `boot.ContextExitSignal` 组合服务。main 在 RPC 返回后依次关闭 health、Database、Tracing 和日志。
 4. 为服务配置独立监听端口和唯一 `rpc.name`。默认关闭外部发现，先使用本地直连跑通。
-5. 在 `gateway/config` 中声明新的 RPC 配置。`gateway/rpc` 调用 `boot.KitexClientOptionsFrom` 后构造生成客户端，显式传入 Handler。涉及写入时关闭自动失败重试。
-6. 在 `gateway/handlers` 和 `gateway/router` 中添加 HTTP 入口。受保护的入口使用现有 JWT 中间件。成功继续使用 `code:200`，错误按类型映射到 HTTP 状态。
+5. 在 `gateway/config` 中声明新的 RPC 配置。`gateway/rpc` 调用 `boot.KitexClientOptionsFrom` 后直接构造生成客户端，再显式传入 Handler。公共客户端 middleware 从 Invocation 读取业务状态，通过 `errno.FromError` 恢复 Code、Reason、Message 与 Metadata。SDK 超时等框架故障也由同一个入口转换，HTTP `response.Reply` 已接入该入口。明确限流转为 503/`RATE_LIMITED`，Kitex 网络、超时、断路和发现故障转为 503/`SERVICE_UNAVAILABLE`。普通未知错误保持 500。使用生成客户端原有参数和 `callopt.Option`，涉及写入时关闭自动失败重试，不编写逐方法包装器。
+6. 在 `gateway/handlers/product` 中添加 HTTP 入口，在同包 `request.go` 定义 HTTP Request，不复用业务 DTO。有入参的 Handler 统一调用 `request.BindAndValidate(c, &req)`。公共入口按 `Content-Type` 绑定。正文非空且类型为 `application/json` 或 `application/*+json` 时，检查完整 JSON 后调用 Hertz `BindJSON` 和 `BindPath`；其他请求调用原生 `Bind`，支持 query、path、urlencoded 和 multipart。无正文请求即使携带 JSON 类型头也不强制解码 JSON，必填参数由标签校验控制，最后统一执行 `Validate`。媒体类型支持大小写和合法参数，格式损坏时返回参数错误。公共 `boot.NewHertz` 已配置 JSON 拒绝未知字段。路由 ID 标注 `path:"id" json:"-"`，读取参数声明 `query` 标签，结构校验声明 `vd` 标签。绑定和标签校验失败统一返回 400/`INVALID_ARGUMENT` 与「请求参数无效」，Handler 用 `response.Reply` 写回后立即返回。业务校验保留在 Logic。main 显式构造模块 Handler 并传给 `gateway/router` 注册。HTTP 响应复用 `pkg/response`，用 `Reply` 写回结果或错误，受保护的入口使用现有 JWT 中间件。成功继续使用 `code:200`。公共响应包先调用 `errno.FromError`，之后只读取 `errno.Error`，普通错误安全返回 500。404 保留业务非空 Message 与 Reason，空值分别补「资源不存在」和 `NOT_FOUND`。公开 Message 只放可展示给调用方的业务文案，内部详情放 Metadata 或 cause。协议分类集中在 `errno.FromError`。
 7. 复用公共 options 提供的 TTHeader、metainfo、日志和 Tracing，保持 `request_id` 传播。不要在调用方复制框架参数或在内部服务增加 JWT。配置详情见 [公共启动层参考](bootstrap.md)。
 
 ## 证明新入口能工作
 
-1. 更新 `Makefile` 的构建目标。运行以下检查。
+1. 更新 `Makefile` 的构建目标，将新进程输出到 `services/catalog/bin/catalog`。Docker builder 和 COPY 使用相同目录，ignore 排除各层 bin。运行以下检查。
 
 	```bash
 	go test ./...
