@@ -2,41 +2,16 @@ package dao
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"fmt"
-	"time"
 
 	"example.com/backend-scaffold/pkg/errno"
 	"example.com/backend-scaffold/services/demo/model"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 type PostgresStore struct{ db *gorm.DB }
 
-func OpenPostgres(ctx context.Context, dsn string) (*PostgresStore, *sql.DB, error) {
-	if dsn == "" {
-		return nil, nil, fmt.Errorf("使用 Postgres 时必须设置 DATABASE_DSN")
-	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent), DisableAutomaticPing: true})
-	if err != nil {
-		return nil, nil, fmt.Errorf("打开 Postgres 失败，请检查 DATABASE_DSN")
-	}
-	pool, err := db.DB()
-	if err != nil {
-		return nil, nil, fmt.Errorf("获取 Postgres 连接池失败")
-	}
-	pool.SetMaxOpenConns(10)
-	pool.SetMaxIdleConns(2)
-	pool.SetConnMaxLifetime(30 * time.Minute)
-	if err := pool.PingContext(ctx); err != nil {
-		pool.Close()
-		return nil, nil, fmt.Errorf("连接 Postgres 失败，请检查数据库状态和 DATABASE_DSN")
-	}
-	return &PostgresStore{db: db}, pool, nil
-}
+func NewPostgres(db *gorm.DB) *PostgresStore { return &PostgresStore{db: db} }
 
 func (s *PostgresStore) Create(ctx context.Context, item model.Item) error {
 	return s.db.WithContext(ctx).Create(&item).Error

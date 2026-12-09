@@ -1,7 +1,34 @@
-addr: 127.0.0.1:8810
-service_name: demo-rpc
-consul:
-  enabled: false
-  addr: 127.0.0.1:8500
+process:
+  name: demo
+  mode: release
+rpc:
+  name: demo-rpc
+  addr: 127.0.0.1:8810
+  advertise-addr: ""
+  max-qps: 1000
+  max-connections: 1000
+registry:
+  enable: false
+  type: consul
+  address: 127.0.0.1:8500
+  check-interval-seconds: 0
 storage:
   driver: memory
+health:
+  addr: 127.0.0.1:8811
+database:
+  max-open-conns: 10
+  max-idle-conns: 2
+  conn-max-idle-seconds: 0
+  conn-max-lifetime-seconds: 1800
+  sql-log-level: warn
+log:
+  output: console
+  encoding: json
+  level: info
+  path: logs/demo.log
+  max-size: 100
+  max-age: 7
+  max-backups: 5
+  compress: false
+# DATABASE_DSN 与 DATABASE_DIRECT_DSN 只从环境读取。

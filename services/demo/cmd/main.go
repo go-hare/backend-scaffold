@@ -2,88 +2,75 @@ package main
 
 import (
 	"context"
-	"flag"
-	"fmt"
-	"net"
-	"os"
-	"os/signal"
-	"syscall"
-	"time"
-
 	"example.com/backend-scaffold/kitex_gen/demo/demoservice"
+	"example.com/backend-scaffold/pkg/boot"
 	applog "example.com/backend-scaffold/pkg/log"
-	"example.com/backend-scaffold/pkg/middleware"
 	"example.com/backend-scaffold/services/demo/config"
 	"example.com/backend-scaffold/services/demo/dao"
 	"example.com/backend-scaffold/services/demo/logic"
 	"example.com/backend-scaffold/services/demo/service"
-	"github.com/cloudwego/kitex/pkg/rpcinfo"
-	"github.com/cloudwego/kitex/pkg/transmeta"
-	"github.com/cloudwego/kitex/server"
-	consul "github.com/kitex-contrib/registry-consul"
+	"flag"
+	"log/slog"
+	"os"
+	"time"
 )
 
 func run() error {
-	path := flag.String("c", "services/demo/resources/config.example.yaml", "YAML 配置路径")
+	path := boot.ConfigPathFlag("services/demo/resources/config.example.yaml")
 	flag.Parse()
-	logger := applog.New("demo")
 	c, err := config.Load(*path)
 	if err != nil {
 		return err
 	}
+	boot.InitLog(c.Process.Name, c.Process.Mode, c.Log)
+	defer applog.Close()
+	closer, err := boot.InitTracing(c.Process.Name, c.Jaeger)
+	if err != nil {
+		return err
+	}
+	defer closer.Close()
 	var store dao.Store
+	ping := func(context.Context) error { return nil }
 	switch c.Storage.Driver {
 	case "memory":
 		store = dao.NewMemory()
 	case "postgres":
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		pg, pool, err := dao.OpenPostgres(ctx, os.Getenv("DATABASE_DSN"))
+		db, err := boot.OpenPostgres(ctx, c.Database)
 		cancel()
 		if err != nil {
 			return err
 		}
-		defer pool.Close()
-		store = pg
-	}
-	addr, err := net.ResolveTCPAddr("tcp", c.Addr)
-	if err != nil {
-		return fmt.Errorf("解析 RPC 地址失败: %w", err)
-	}
-	exit := make(chan error)
-	opts := []server.Option{
-		server.WithServiceAddr(addr),
-		server.WithServerBasicInfo(&rpcinfo.EndpointBasicInfo{ServiceName: c.ServiceName}),
-		server.WithMetaHandler(transmeta.MetainfoServerHandler),
-		server.WithMiddleware(middleware.RPCLog(logger)),
-		server.WithExitSignal(func() <-chan error { return exit }),
-		server.WithExitWaitTime(5 * time.Second),
-	}
-	if c.Consul.Enabled {
-		registry, err := consul.NewConsulRegister(c.Consul.Addr)
+		pool, err := db.DB()
 		if err != nil {
-			return fmt.Errorf("创建 Consul 注册器失败: %w", err)
+			return err
 		}
-		opts = append(opts, server.WithRegistry(registry))
+		defer pool.Close()
+		ping = pool.PingContext
+		store = dao.NewPostgres(db)
+	}
+	stopHealth, err := boot.StartRPCHealth(c.Health, ping)
+	if err != nil {
+		return err
+	}
+	defer stopHealth()
+	ctx, stop := boot.SignalContext()
+	defer stop()
+	opts, err := boot.KitexServerOptionsFrom(boot.KitexServerSpec{
+		ServiceName: c.RPC.Name, Addr: c.RPC.Addr, AdvertiseAddr: c.RPC.AdvertiseAddr,
+		ConsulAddr: c.Registry.Address, ConsulEnable: boot.ConsulEnabled(c.Registry), CheckInterval: c.Registry.CheckInterval(),
+		MaxQPS: c.RPC.MaxQPS, MaxConnections: c.RPC.MaxConnections, ExitSignal: boot.ContextExitSignal(ctx),
+	})
+	if err != nil {
+		return err
 	}
 	srv := demoservice.NewServer(service.New(logic.New(store)), opts...)
-	defer srv.Stop()
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	done := make(chan error, 1)
-	go func() { done <- srv.Run() }()
-	logger.Info("RPC 服务正在启动", "addr", c.Addr, "storage", c.Storage.Driver)
-	select {
-	case err := <-done:
-		return err
-	case <-ctx.Done():
-		close(exit)
-		return <-done
-	}
+	slog.Info("RPC 服务正在启动", "addr", c.RPC.Addr, "storage", c.Storage.Driver)
+	return srv.Run()
 }
-
 func main() {
 	if err := run(); err != nil {
-		applog.New("demo").Error("RPC 服务退出", "error", err)
+		slog.Error("RPC 服务退出", "error", err)
 		os.Exit(1)
 	}
 }

@@ -36,20 +36,25 @@ func TestStrictYAML(t *testing.T) {
 }
 
 func TestAddressBoundaries(t *testing.T) {
-	for _, addr := range []string{"localhost:1", "127.0.0.1:65535", "[::1]:7900", "0.0.0.0:7900"} {
-		if err := boot.ValidateAddr(addr); err != nil {
+	for _, addr := range []string{"localhost:1", "127.0.0.1:65535", "[::1]:7900"} {
+		if err := boot.ValidateDialAddr(addr); err != nil {
 			t.Errorf("拒绝有效地址 %q: %v", addr, err)
 		}
 	}
-	for _, addr := range []string{"", ":7900", "localhost:0", "localhost:65536", "localhost:http", "http://localhost:7900"} {
-		if err := boot.ValidateAddr(addr); err == nil {
+	for _, addr := range []string{"", ":7900", "0.0.0.0:7900", "[::]:7900", "localhost:0", "localhost:65536", "localhost:http", "http://localhost:7900"} {
+		if err := boot.ValidateDialAddr(addr); err == nil {
 			t.Errorf("接受无效地址 %q", addr)
 		}
 	}
-	if err := (boot.Consul{Enabled: false}).Validate(); err != nil {
+	for _, addr := range []string{":7900", "0.0.0.0:7900", "[::]:7900", "localhost:7900"} {
+		if err := boot.ValidateBindAddr(addr); err != nil {
+			t.Errorf("拒绝有效监听地址 %q: %v", addr, err)
+		}
+	}
+	if err := (boot.RegistryConf{Enable: false}).Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if err := (boot.Consul{Enabled: true}).Validate(); err == nil {
+	if err := (boot.RegistryConf{Enable: true}).Validate(); err == nil {
 		t.Fatal("启用 Consul 时接受了空地址")
 	}
 }

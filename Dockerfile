@@ -13,9 +13,9 @@ USER 65532:65532
 FROM runtime AS demo
 COPY --from=build /out/demo /app/demo
 COPY services/demo/resources/config.container.yaml /app/config.yaml
-EXPOSE 8810
+EXPOSE 8810 8811
 HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=5 \
-    CMD nc -w 1 127.0.0.1 8810 < /dev/null
+    CMD wget -q -O /dev/null http://127.0.0.1:8811/ready
 ENTRYPOINT ["/app/demo"]
 CMD ["-c", "/app/config.yaml"]
 

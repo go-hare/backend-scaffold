@@ -2,7 +2,7 @@ GO ?= go
 GOEXE := $(shell $(GO) env GOEXE)
 BUILD_FLAGS := -buildvcs=false -trimpath
 
-.PHONY: gen test build smoke
+.PHONY: gen test build smoke check
 
 gen:
 	kitex -module example.com/backend-scaffold idl/demo.thrift
@@ -17,3 +17,7 @@ build:
 
 smoke:
 	$(GO) run ./scripts/smoke
+
+check:
+	$(GO) run ./scripts/check-architecture
+	$(GO) vet ./...

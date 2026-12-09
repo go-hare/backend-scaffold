@@ -24,12 +24,13 @@
 
 ## 组装与配置
 
-1. 创建 `services/catalog/config` 和 `services/catalog/resources/config.example.yaml`。复用 `pkg/boot` 加载和校验；库中不调用 `os.Exit`。
-2. 创建 `services/catalog/cmd/main.go`。由 main 构造并持有 Store、Logic、Service 和 Kitex server，接收中断信号并关闭公开可关闭的资源。
-3. 为服务配置独立监听端口和唯一服务名。默认关闭外部发现，先使用本地直连跑通。
-4. 在 `gateway/config` 中声明新的 RPC 配置。main 创建新的生成客户端，把它显式传入对应 Handler，不使用全局 client 或动态 registry。
-5. 在 `gateway/handlers` 和 `gateway/router` 中添加 HTTP 入口。受保护的入口使用现有 JWT 中间件。成功继续使用 `code:200`，错误按类型映射到 HTTP 状态。
-6. 新客户端与服务端都配置 TTHeader metainfo handler 和 RPC 日志中间件，保持 `request_id` 传播。不要把 JWT 校验复制到内部服务。
+1. 创建 `services/catalog/config` 和 `services/catalog/resources/config.example.yaml`。组合 `boot.ProcessConf`、`RPCConf`、`RegistryConf`、`DatabaseConf`、`LogConf` 和可选 `JaegerConf`。`process` 只配置进程名称和模式，`rpc.addr` 是唯一业务监听地址。网关的 HTTP 监听继续使用 `ServerConf`。复用严格加载与校验，库中只返回 error。
+2. 创建 `services/catalog/cmd/main.go`。先调用公共日志与 Tracing 初始化，再用 `boot.OpenPostgres` 打开数据库。把 `*gorm.DB` 传入领域 Store，DAO 不创建连接或配置池。main 拥有资源关闭顺序。
+3. 用 `boot.StartRPCHealth`、`boot.KitexServerOptionsFrom` 和 `boot.ContextExitSignal` 组合生成服务。复用信号与生命周期函数，保持入口只负责领域组装和业务注册。
+4. 为服务配置独立监听端口和唯一 `rpc.name`。默认关闭外部发现，先使用本地直连跑通。
+5. 在 `gateway/config` 中声明新的 RPC 配置。`gateway/rpc` 调用 `boot.KitexClientOptionsFrom` 后构造生成客户端，显式传入 Handler。涉及写入时关闭自动失败重试。
+6. 在 `gateway/handlers` 和 `gateway/router` 中添加 HTTP 入口。受保护的入口使用现有 JWT 中间件。成功继续使用 `code:200`，错误按类型映射到 HTTP 状态。
+7. 复用公共 options 提供的 TTHeader、metainfo、日志和 Tracing，保持 `request_id` 传播。不要在调用方复制框架参数或在内部服务增加 JWT。配置详情见 [公共启动层参考](bootstrap.md)。
 
 ## 证明新入口能工作
 
@@ -38,6 +39,7 @@
 	```bash
 	go test ./...
 	go vet ./...
+	make check
 	make build
 	```
 

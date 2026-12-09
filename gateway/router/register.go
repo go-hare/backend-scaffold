@@ -11,12 +11,6 @@ import (
 )
 
 func Register(h *server.Hertz, handler *handlers.Handler, secret []byte) {
-	h.GET("/api/health", func(_ context.Context, c *app.RequestContext) {
-		handlers.Success(c, map[string]string{"status": "ok"})
-	})
-	h.GET("/ready", func(_ context.Context, c *app.RequestContext) {
-		handlers.Success(c, map[string]string{"status": "ready", "scope": "process"})
-	})
 	h.GET("/v1/demo/ping", handler.Ping)
 	items := h.Group("/v1/items", middleware.JWT(secret))
 	items.POST("", handler.Create)

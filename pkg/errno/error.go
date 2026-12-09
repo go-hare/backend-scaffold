@@ -6,6 +6,7 @@ const (
 	InvalidCode      int32 = 40001
 	UnauthorizedCode int32 = 40101
 	NotFoundCode     int32 = 40401
+	RateLimitedCode  int32 = 42901
 	InternalCode     int32 = 50001
 	UnavailableCode  int32 = 50301
 )

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"example.com/backend-scaffold/pkg/errno"
+	applog "example.com/backend-scaffold/pkg/log"
 	"github.com/bytedance/gopkg/cloud/metainfo"
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/golang-jwt/jwt/v5"
@@ -17,6 +18,7 @@ func RequestLog(logger *slog.Logger) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
 		id := uuid.NewString()
 		ctx = metainfo.WithPersistentValue(ctx, "request_id", id)
+		ctx = applog.With(ctx, applog.KeyRequestID, id)
 		c.Response.Header.Set("X-Request-ID", id)
 		start := time.Now()
 		c.Next(ctx)
@@ -41,6 +43,8 @@ func JWT(secret []byte) app.HandlerFunc {
 			return
 		}
 		c.Set("authenticated_subject", claims.Subject)
+		ctx = applog.With(ctx, applog.KeyUserID, claims.Subject)
+		ctx = metainfo.WithPersistentValue(ctx, "user_id", claims.Subject)
 		c.Next(ctx)
 	}
 }

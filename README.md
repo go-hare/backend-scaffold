@@ -85,6 +85,7 @@
 ```bash
 go test ./...
 go vet ./...
+make check
 make test
 make build
 make smoke
@@ -113,7 +114,7 @@ docker compose up --build -d
 docker compose logs -f
 ```
 
-容器中的网关监听 `0.0.0.0:7900`，主机仅映射到 `127.0.0.1:7900`。RPC 只在 Compose 网络中开放。镜像不包含密钥。健康检查使用 Alpine 自带的 `wget` 和 `nc`。网关检查 HTTP 进程探针，RPC 检查 TCP 端口。
+容器中的网关监听 `0.0.0.0:7900`，主机仅映射到 `127.0.0.1:7900`。RPC 只在 Compose 网络中开放。镜像不包含密钥。健康检查使用 Alpine 自带的 `wget`。网关检查进程探针，RPC 检查内部 `8811/ready`。RPC readiness 随 Kitex 启停变化，Postgres 模式还检查数据库。
 
 停止容器。
 
@@ -142,9 +143,9 @@ host=127.0.0.1 port=5432 user=demo password=<password> dbname=demo sslmode=disab
 
 ## 启用 Consul
 
-准备可访问的 Consul 实例。在网关和 demo 的独立配置中同时设置 `consul.enabled: true`、同一个 `consul.addr` 和匹配的 `service_name`。网关字段位于 `rpc.consul`，demo 字段位于根层 `consul`。用 `-c` 指向这两份配置后先启动 demo，再启动网关。
+准备可访问的 Consul 实例。在网关和 demo 的配置中设置 `registry.enable: true`、同一个 `registry.address` 和匹配的 `rpc.name`。用 `-c` 指向这两份配置后先启动 demo，再启动网关。ACL token 使用 `CONSUL_HTTP_TOKEN`，也兼容 `CONSUL_TOKEN`。
 
-启用后，demo 注册 RPC 地址，网关按服务名发现地址并忽略直连 `rpc.addr`。demo 的 `addr` 必须是网关可访问的地址。跨容器或跨主机不要把回环地址或 `0.0.0.0` 当作可访问的注册地址。默认 Compose 未部署 Consul。
+启用后，demo 注册 RPC 地址，网关按 `rpc.name` 发现地址。网关也注册自身 HTTP 地址。`rpc.discovery: false` 可以单独关闭客户端发现，不改变服务注册。容器或跨主机设置可访问的 `rpc.advertise-addr` 和 `server.advertise-addr`。`registry.check-interval-seconds` 配置主动探测周期，默认 HTTP 为 10s、RPC TCP 为 5s。默认 Compose 未部署 Consul。
 
 ## 已验证范围
 
@@ -152,4 +153,6 @@ host=127.0.0.1 port=5432 user=demo password=<password> dbname=demo sslmode=disab
 
 本机没有 Docker，Dockerfile 和 Compose 没有实跑。Postgres 和 Consul 没有可用实例，未验证真实连接、数据库读写、服务注册与发现。
 
-阅读 [架构说明](docs/architecture.md) 了解依赖和错误边界。按 [新增服务步骤](docs/add-service.md) 扩展模板。
+公共启动能力统一在 `pkg/boot`。配置样例覆盖 HTTP 请求体、RPC QPS/连接数、失败重试开关、数据库池、内部探针和日志。`config.observability.yaml` 额外展示 Jaeger collector。日志统一接入 zap，支持 JSON/console 编码、console/file/both 输出与文件轮转。未配置 `GOMEMLIMIT` 时使用有效 cgroup 上限的 80%。
+
+阅读 [公共启动层参考](docs/bootstrap.md) 查全部配置、默认值和资源所有权。阅读 [架构说明](docs/architecture.md) 了解依赖和错误边界。按 [新增服务步骤](docs/add-service.md) 扩展模板。

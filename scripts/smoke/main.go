@@ -31,6 +31,19 @@ type process struct {
 	err  error
 }
 
+func childEnvironment(inherited []string, secret string) []string {
+	env := make([]string, 0, len(inherited)+1)
+	for _, entry := range inherited {
+		key, _, _ := strings.Cut(entry, "=")
+		key = strings.ToUpper(key)
+		if strings.HasPrefix(key, "JAEGER_") || key == "JWT_SECRET" {
+			continue
+		}
+		env = append(env, entry)
+	}
+	return append(env, "JWT_SECRET="+secret)
+}
+
 func start(binary, config, logPath string, env []string) (*process, error) {
 	log, err := os.Create(logPath)
 	if err != nil {
@@ -297,10 +310,10 @@ func run(ctx context.Context) (err error) {
 		}
 	}
 	demoConfig, gatewayConfig := filepath.Join(dir, "demo.yaml"), filepath.Join(dir, "gateway.yaml")
-	if err := os.WriteFile(demoConfig, fmt.Appendf(nil, "addr: %s\nservice_name: demo-smoke\nstorage:\n  driver: memory\n", rpcAddr), 0600); err != nil {
+	if err := os.WriteFile(demoConfig, fmt.Appendf(nil, "rpc:\n  addr: %s\n  name: demo-smoke\nstorage:\n  driver: memory\n", rpcAddr), 0600); err != nil {
 		return err
 	}
-	if err := os.WriteFile(gatewayConfig, fmt.Appendf(nil, "addr: %s\nrpc:\n  addr: %s\n  service_name: demo-smoke\n  timeout_ms: 1000\n", httpAddr, rpcAddr), 0600); err != nil {
+	if err := os.WriteFile(gatewayConfig, fmt.Appendf(nil, "server:\n  addr: %s\nrpc:\n  addr: %s\n  name: demo-smoke\n  timeout-ms: 1000\n", httpAddr, rpcAddr), 0600); err != nil {
 		return err
 	}
 	var random [32]byte
@@ -308,7 +321,7 @@ func run(ctx context.Context) (err error) {
 		return err
 	}
 	secret := hex.EncodeToString(random[:])
-	env := append(os.Environ(), "JWT_SECRET="+secret)
+	env := childEnvironment(os.Environ(), secret)
 	demoProc, err := start(demoBin, demoConfig, filepath.Join(dir, "demo.log"), env)
 	if err != nil {
 		return err

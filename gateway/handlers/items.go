@@ -28,6 +28,9 @@ func Success(c *app.RequestContext, data any) {
 }
 
 func ErrorResponse(err error) (int, Envelope) {
+	if errno.IsRPCRateLimited(err) {
+		return 503, Envelope{Code: errno.RateLimitedCode, Msg: "请求额度暂时耗尽，请稍后重试"}
+	}
 	var business *demo.BusinessError
 	if errors.As(err, &business) {
 		switch business.Code {

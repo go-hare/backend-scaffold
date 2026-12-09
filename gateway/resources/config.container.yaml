@@ -1,8 +1,30 @@
-addr: 0.0.0.0:7900
+server:
+  name: gateway
+  addr: 0.0.0.0:7900
+  advertise-addr: ""
+  mode: release
+  max-request-body-bytes: 33554432
 rpc:
+  name: demo-rpc
   addr: demo:8810
-  service_name: demo-rpc
-  timeout_ms: 2000
-  consul:
-    enabled: false
-    addr: consul:8500
+  timeout-ms: 2000
+  connect-timeout-ms: 2000
+  # CRUD 写请求禁止自动重放。仅幂等调用方可显式改为 false。
+  disable-failure-retry: true
+  # discovery 留空继承 registry.enable；显式 false 可单独关闭发现。
+registry:
+  enable: false
+  type: consul
+  address: consul:8500
+  # 0 使用 HTTP 10s、Kitex TCP 5s；这是主动探测周期，不是 TTL 心跳。
+  check-interval-seconds: 0
+log:
+  output: console
+  encoding: json
+  level: info
+  path: logs/gateway.log
+  max-size: 100
+  max-age: 7
+  max-backups: 5
+  compress: false
+# Jaeger 配置见 config.observability.yaml；JWT_SECRET 只从环境读取。
